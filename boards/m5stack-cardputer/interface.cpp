@@ -1,7 +1,6 @@
 #include "core/kbd_events.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
-#include "hal/bright/bright.h"
 #include <Adafruit_TCA8418.h>
 #include <Keyboard.h>
 #include <Wire.h>
@@ -12,11 +11,24 @@
 #define TCA8418_SCL_PIN 9
 #define TCA8418_SDA_PIN 8
 
-static const HalBrightCurve brightCurve = {
-    .pwm_min = 75,
-    .pwm_max = 255,
-    .gamma = 2.2f,
-};
+// GPIO38 enables the supply shared by the backlight and the RGB LED. It is no plain LED driver: with
+// the shared HAL curve (1 kHz from duty 75) the screen is black on the ADV well before 0 %, which
+// looks like a dead device with an amber LED. So full brightness and off use no PWM at all, and
+// the levels between stay in the upper part of a slow PWM.
+static void backlight(uint8_t percent) {
+    constexpr int BITS = 9, DUTY_MIN = 320, DUTY_MAX = 511;
+    static bool pwm = false;
+    if (percent == 0 || percent >= 100) {
+        if (pwm) ledcDetach(TFT_BL);
+        pwm = false;
+        pinMode(TFT_BL, OUTPUT);
+        digitalWrite(TFT_BL, percent ? HIGH : LOW);
+        return;
+    }
+    if (!pwm) pwm = ledcAttach(TFT_BL, 256, BITS);
+    if (pwm) ledcWrite(TFT_BL, DUTY_MIN + (DUTY_MAX - DUTY_MIN) * percent / 100);
+    else digitalWrite(TFT_BL, HIGH);
+}
 
 // Cardputer and 1.1 keyboard
 Keyboard_Class Keyboard;
@@ -158,8 +170,6 @@ void IRAM_ATTR gpio_isr_handler(void *arg) {
     // Serial.printf("interrupt %ld\n", i++);
 }
 void _post_setup_gpio() {
-    hal_bright_attach(TFT_BL);
-    hal_bright_set(TFT_BL, 100, brightCurve);
     // Initialize TCA8418 I2C keyboard controller
     Serial.println("DEBUG: Cardputer ADV - Initializing TCA8418 keyboard");
 
@@ -245,7 +255,7 @@ void _post_setup_gpio() {
 ** location: settings.cpp
 ** set brightness value
 **********************************************************************/
-void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval, brightCurve); }
+void _setBrightness(uint8_t brightval) { backlight(brightval); }
 
 /*********************************************************************
 ** Function: captureKeys

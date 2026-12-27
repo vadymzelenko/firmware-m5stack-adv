@@ -501,7 +501,7 @@ void setup() {
     bootguard::report();
     // bruceConfig is not read yet.. just to show something on screen due to long boot time
     tft.setTextColor(DEFAULT_PRICOLOR, TFT_BLACK);
-    tft.drawCentreString("Booting", tft.width() / 2, tft.height() / 2, 1);
+    tft.drawCentreString("Booting " BRUCE_VERSION, tft.width() / 2, tft.height() / 2, 1);
     RAM_LOG("first-display-elem"); // first element drawn on screen
 
     _pre_storage_gpio();

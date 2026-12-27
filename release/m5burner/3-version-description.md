@@ -1,3 +1,8 @@
+**1.0.2**
+
+- Fixed the backlight control on the ADV: the screen could stay black with an amber LED when a low brightness was stored on the microSD card
+- The version and the current step are shown while starting
+
 **1.0.1**
 
 - Startup protection against a problem microSD card or old Bruce settings: the firmware now uses its own settings files, tries the card at a lower speed after a failed start, then starts without it

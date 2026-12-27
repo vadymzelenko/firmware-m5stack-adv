@@ -18,7 +18,7 @@ struct Saved {
 RTC_NOINIT_ATTR Saved saved; // survives a reset, not a power cycle
 
 char lastStage[16] = "";
-bool crashed = false, hung = false;
+bool crashed = false, hung = false, onScreen = false;
 esp_reset_reason_t reason;
 esp_timer_handle_t timer = nullptr;
 
@@ -64,9 +64,16 @@ void bootguard::begin() {
 void bootguard::stage(const char *name) {
     strlcpy(saved.stage, name, sizeof(saved.stage));
     Serial.printf("[boot] %s\n", name);
+    if (!onScreen) return;
+    // A start that gets stuck shows where
+    tft.setTextSize(1);
+    tft.setTextColor(TFT_WHITE, TFT_BLACK);
+    tft.fillRect(0, tft.height() - 10, tft.width(), 10, TFT_BLACK);
+    tft.drawString(name, 4, tft.height() - 9, 1);
 }
 
 void bootguard::report() {
+    onScreen = true;
     if (!crashed) return;
     tft.fillScreen(TFT_BLACK);
     tft.setTextSize(1);
@@ -103,6 +110,7 @@ void bootguard::report() {
 
 void bootguard::ready() {
     if (timer) esp_timer_stop(timer);
+    onScreen = false;
 }
 
 void bootguard::done() {

@@ -36,7 +36,7 @@ void setBrightness(uint8_t brightval, bool save) {
     delay(10);
 
     currentScreenBrightness = brightval;
-    if (save) { bruceConfig.setBright(brightval); }
+    if (save) { bruceConfig.setBright(brightval < 20 ? 20 : brightval); } // never start with a dark screen
 }
 
 /*********************************************************************
