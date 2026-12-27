@@ -64,10 +64,6 @@ void setRFModuleMenu();
 
 void setRFFreqMenu();
 
-void setRFIDModuleMenu();
-
-void addMifareKeyMenu();
-
 void setSleepMode();
 
 void setDimmerTimeMenu();
@@ -97,8 +93,6 @@ void setLedBlinkConfig();
 void setWifiStartupConfig();
 
 void setStartupApp();
-
-void setGpsBaudrateMenu();
 
 void setNetworkCredsMenu();
 

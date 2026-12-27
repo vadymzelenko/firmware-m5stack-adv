@@ -1,5 +1,4 @@
 #include "config.h"
-#include "mifare_keys_manager.h"
 #include "sd_functions.h"
 #include <algorithm>
 
@@ -64,8 +63,6 @@ JsonDocument BruceConfig::toJson() const {
 
     setting["startupApp"] = startupApp;
     setting["startupAppJSInterpreterFile"] = startupAppJSInterpreterFile;
-    setting["wigleBasicToken"] = wigleBasicToken;
-    setting["wdgwarsApiKey"] = wdgwarsApiKey;
     setting["devMode"] = devMode;
     setting["colorInverted"] = colorInverted;
     setting["mainMenuStyle"] = mainMenuStyle;
@@ -363,18 +360,6 @@ void BruceConfig::fromFile(bool checkFS) {
         log_e("Fail");
     }
 
-    if (!setting["wigleBasicToken"].isNull()) {
-        wigleBasicToken = setting["wigleBasicToken"].as<String>();
-    } else {
-        count++;
-        log_e("Fail");
-    }
-    if (!setting["wdgwarsApiKey"].isNull()) {
-        wdgwarsApiKey = setting["wdgwarsApiKey"].as<String>();
-    } else {
-        count++;
-        log_e("Fail");
-    }
     if (!setting["devMode"].isNull()) {
         devMode = setting["devMode"].as<int>();
     } else {
@@ -487,7 +472,6 @@ void BruceConfig::validateConfig() {
     validateLedEffectSpeedValue();
     validateLedEffectDirectionValue();
 #endif
-    validateMifareKeysItems();
     validateDevModeValue();
     validateColorInverted();
     validateMainMenuStyle();
@@ -763,16 +747,6 @@ void BruceConfig::setStartupAppJSInterpreterFile(String value) {
     saveFile();
 }
 
-void BruceConfig::setWigleBasicToken(String value) {
-    wigleBasicToken = value;
-    saveFile();
-}
-
-void BruceConfig::setWdgwarsApiKey(String value) {
-    wdgwarsApiKey = value;
-    saveFile();
-}
-
 void BruceConfig::setDevMode(int value) {
     devMode = value;
     validateDevModeValue();
@@ -829,22 +803,6 @@ void BruceConfig::setBadUSBBLEShowOutput(bool value) {
     badUSBBLEShowOutput = value;
     saveFile();
 }
-void BruceConfig::ensureMifareKeysLoaded() {
-    if (!_mifareKeysLoaded) {
-        MifareKeysManager::ensureLoaded(mifareKeys);
-        _mifareKeysLoaded = true;
-    }
-}
-
-void BruceConfig::addMifareKey(String value) {
-    ensureMifareKeysLoaded();
-    MifareKeysManager::addKey(mifareKeys, value);
-}
-
-void BruceConfig::validateMifareKeysItems() {
-    if (_mifareKeysLoaded) MifareKeysManager::validateKeys(mifareKeys);
-}
-
 void BruceConfig::addDisabledMenu(String value) {
     if (std::find(disabledMenus.begin(), disabledMenus.end(), value) != disabledMenus.end()) return;
     disabledMenus.push_back(value);

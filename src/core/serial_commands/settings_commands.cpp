@@ -84,8 +84,6 @@ uint32_t settingsCallback(cmd *c) {
             setting_value.substring(setting_value.indexOf(",") + 1)
         );
     }
-    if (setting_name == "wigleBasicToken") bruceConfig.setWigleBasicToken(setting_value);
-    if (setting_name == "wdgwarsApiKey") bruceConfig.setWdgwarsApiKey(setting_value);
     if (setting_name == "devMode") bruceConfig.setDevMode(setting_value.toInt());
     if (setting_name == "disabledMenus") bruceConfig.addDisabledMenu(setting_value);
 

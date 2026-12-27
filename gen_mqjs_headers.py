@@ -46,8 +46,6 @@ INCLUDES = [
     'menu_js',
     'mic_js',
     'notification_js',
-    'nrf24_js',
-    'rfid_js',
     'runtime_js',
     'serial_js',
     'storage_js',

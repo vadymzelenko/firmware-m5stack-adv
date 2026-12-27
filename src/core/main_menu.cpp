@@ -8,19 +8,10 @@ MainMenu::MainMenu() {
         &wifiMenu,
         &bleMenu,
         &rfMenu,
-        &nrf24Menu,
-#if !defined(LITE_VERSION)
-        &loraMenu,
-#endif
 #if !defined(LITE_VERSION)
         &fmMenu,
 #endif
         &irMenu,
-#if !defined(LITE_VERSION)
-        &ethernetMenu,
-#endif
-        &gpsMenu,
-        &rfidMenu,
         &fileMenu,
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
         &scriptsMenu,

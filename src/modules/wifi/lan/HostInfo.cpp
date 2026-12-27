@@ -6,72 +6,24 @@
  */
 
 #include "HostInfo.h"
-#include "ESPNetifEthernetClient.h"
 #include "core/display.h"
 #include "core/net_utils.h"
 #include "core/scrollableTextArea.h"
 
-HostInfo::HostInfo(const Host &host, bool wifi) {
-#if !defined(LITE_VERSION)
-    if (!wifi) {
-        eth_client = new ESPNetifEthernetClient();
-    } else {
-        wifi_client = new WiFiClient();
-    }
-#else
+HostInfo::HostInfo(const Host &host) {
     wifi_client = new WiFiClient();
-#endif
-
     setup(host);
 }
 
-HostInfo::~HostInfo() {
-#if !defined(LITE_VERSION)
-    if (eth_client != nullptr) {
-        delete eth_client;
-    } else {
-        delete wifi_client;
-    }
-#else
-    delete wifi_client;
-#endif
-}
+HostInfo::~HostInfo() { delete wifi_client; }
 
-void HostInfo::client_stop() {
-#if !defined(LITE_VERSION)
-    if (eth_client != nullptr) {
-        eth_client->client_close(sockfd);
-    } else {
-        wifi_client->stop();
-    }
-#else
-    wifi_client->stop();
-#endif
-}
+void HostInfo::client_stop() { wifi_client->stop(); }
 
 void HostInfo::client_connect(IPAddress ip, int port, int timeout_ms) {
-#if !defined(LITE_VERSION)
-    if (eth_client != nullptr) {
-        sockfd = eth_client->connect(ip, port, timeout_ms);
-    } else {
-        wifi_client->connect(ip, port, timeout_ms);
-    }
-#else
     wifi_client->connect(ip, port, timeout_ms);
-#endif
 }
 
-bool HostInfo::client_connected() {
-#if !defined(LITE_VERSION)
-    if (eth_client != nullptr) {
-        return eth_client->connected(sockfd);
-    } else {
-        return wifi_client->connected();
-    }
-#else
-    return wifi_client->connected();
-#endif
-}
+bool HostInfo::client_connected() { return wifi_client->connected(); }
 
 void HostInfo::setup(const Host &host) {
     const int TIMEOUT_MS = 150; // Timeout for connection attempt

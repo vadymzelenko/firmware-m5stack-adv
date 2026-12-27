@@ -780,71 +780,6 @@ void setRFFreqMenu() {
 }
 
 /*********************************************************************
-**  Function: setRFIDModuleMenu
-**  Handles Menu to set the RFID module in use
-**********************************************************************/
-void setRFIDModuleMenu() {
-    options = {
-        {"M5 RFID2",
-         [=]() { bruceConfigPins.setRfidModule(M5_RFID2_MODULE); },
-         bruceConfigPins.rfidModule == M5_RFID2_MODULE                            },
-#ifdef M5STICK
-        {"PN532 I2C G33",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_MODULE                           },
-        {"PN532 I2C G36",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_SPI_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_SPI_MODULE                       },
-#else
-        {"PN532 on I2C",
-         [=]() { bruceConfigPins.setRfidModule(PN532_I2C_MODULE); },
-         bruceConfigPins.rfidModule == PN532_I2C_MODULE},
-#endif
-        {"PN532 on SPI",
-         [=]() { bruceConfigPins.setRfidModule(PN532_SPI_MODULE); },
-         bruceConfigPins.rfidModule == PN532_SPI_MODULE                           },
-        {"RC522 on SPI",
-         [=]() { bruceConfigPins.setRfidModule(RC522_SPI_MODULE); },
-         bruceConfigPins.rfidModule == RC522_SPI_MODULE                           },
-#if !defined(LITE_VERSION)
-        {"ST25R3916 SPI",
-         [=]() { bruceConfigPins.setRfidModule(ST25R3916_SPI_MODULE); },
-         bruceConfigPins.rfidModule == ST25R3916_SPI_MODULE                       },
-        {"ST25R3916 I2C",
-         [=]() { bruceConfigPins.setRfidModule(ST25R3916_I2C_MODULE); },
-         bruceConfigPins.rfidModule == ST25R3916_I2C_MODULE                       },
-#ifdef CAP_NFC_SS_PIN
-        // M5Stack Cap CC1101: its NFC half is an ST25R3916 on the default SPI port.
-        // https://docs.m5stack.com/en/cap/Cap_CC1101
-        {"CC1101 M5 Cap",
-         [=]() {
-             bruceConfigPins.setSR25RPins(
-                 {(gpio_num_t)CAP_NFC_SCK_PIN,
-                  (gpio_num_t)CAP_NFC_MISO_PIN,
-                  (gpio_num_t)CAP_NFC_MOSI_PIN,
-                  (gpio_num_t)CAP_NFC_SS_PIN,
-                  (gpio_num_t)CAP_NFC_IRQ_PIN,
-                  GPIO_NUM_NC}
-             );
-             bruceConfigPins.setRfidModule(ST25R3916_SPI_MODULE);
-         },                                                              bruceConfigPins.rfidModule == ST25R3916_SPI_MODULE &&
-             bruceConfigPins.ST25R_bus.cs == (gpio_num_t)CAP_NFC_SS_PIN},
-#endif
-#endif
-    };
-    loopOptions(options, bruceConfigPins.rfidModule);
-}
-
-/*********************************************************************
-**  Function: addMifareKeyMenu
-**  Handles Menu to add MIFARE keys into config list
-**********************************************************************/
-void addMifareKeyMenu() {
-    String key = keyboard("", 12, "MIFARE key");
-    if (key != "\x1B") bruceConfig.addMifareKey(key);
-}
-
-/*********************************************************************
 **  Function: setClock
 **  Handles Menu to set timezone to NTP
 **********************************************************************/
@@ -1321,24 +1256,6 @@ void setStartupApp() {
 
     loopOptions(options, idx);
     options.clear();
-}
-
-/*********************************************************************
-**  Function: setGpsBaudrateMenu
-**  Handles Menu to set the baudrate for the GPS module
-**********************************************************************/
-void setGpsBaudrateMenu() {
-    options = {
-        {"9600 bps",   [=]() { bruceConfigPins.setGpsBaudrate(9600); },  bruceConfigPins.gpsBaudrate == 9600 },
-        {"19200 bps",  [=]() { bruceConfigPins.setGpsBaudrate(19200); }, bruceConfigPins.gpsBaudrate == 19200},
-        {"38400 bps",  [=]() { bruceConfigPins.setGpsBaudrate(38400); }, bruceConfigPins.gpsBaudrate == 38400},
-        {"57600 bps",  [=]() { bruceConfigPins.setGpsBaudrate(57600); }, bruceConfigPins.gpsBaudrate == 57600},
-        {"115200 bps",
-         [=]() { bruceConfigPins.setGpsBaudrate(115200); },
-         bruceConfigPins.gpsBaudrate == 115200                                                               },
-    };
-
-    loopOptions(options, bruceConfigPins.gpsBaudrate);
 }
 
 /*********************************************************************

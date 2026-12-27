@@ -1,15 +1,12 @@
 #ifndef HOST_INFO_H
 #define HOST_INFO_H
 
-#include "ESPNetifEthernetClient.h"
+#include <WiFi.h>
 #include "modules/wifi/scan_hosts.h"
 #include <map>
 class HostInfo {
 private:
     WiFiClient *wifi_client = nullptr;
-#if !defined(LITE_VERSION)
-    ESPNetifEthernetClient *eth_client = nullptr;
-#endif
     void setup(const Host &host);
     /*
     std::map<int, const char *> portServices = {
@@ -143,11 +140,10 @@ private:
     void client_stop();
     void client_connect(IPAddress ip, int port, int timeout_ms = 3000);
     bool client_connected();
-    int sockfd = -1;
 
 public:
     HostInfo();
-    HostInfo(const Host &host, bool wifi);
+    HostInfo(const Host &host);
     ~HostInfo();
 };
 
