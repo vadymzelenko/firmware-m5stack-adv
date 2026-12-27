@@ -8,7 +8,7 @@
 namespace {
 constexpr int ROWS = ui::LIST_ROWS;
 
-void draw(int selected, int top) {
+void drawStyles(int selected, int top) {
     gfx::Colors c = gfx::colors();
     gfx::fill(0, ui::HEADER_H, gfx::W, gfx::H - ui::HEADER_H, c.bg);
     ui::header("Style", std::to_string(selected + 1) + "/" + std::to_string(UI_COLOR_COUNT));
@@ -48,7 +48,7 @@ void stylePicker() {
         bruceConfig.bgColor = e.bgColor;
         if (selected < top) top = selected;
         if (selected >= top + ROWS) top = selected - ROWS + 1;
-        draw(selected, top);
+        drawStyles(selected, top);
     };
     apply();
     while (true) {
