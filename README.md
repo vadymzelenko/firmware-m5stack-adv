@@ -2,6 +2,12 @@
 
 Прошивка на основе [Bruce](https://github.com/BruceDevices/firmware) 1.17 для **M5Stack Cardputer ADV** (ESP32-S3, 8 МБ flash). Модули NRF24, LoRa, Ethernet, GPS и RFID убраны, вместо них добавлены MP3-плеер, файловый менеджер, заметки и веб-интерфейс для телефона. Русские и украинские буквы отображаются во всей прошивке.
 
+![Экраны устройства](docs/screens.png)
+
+![Веб-интерфейс на телефоне](docs/web.png)
+
+Снимки сделаны тестами на компьютере.
+
 ## Установка
 
 Готовый файл: [`release/Bruce-CardputerADV.bin`](release/Bruce-CardputerADV.bin). Это полный образ, он записывается с адреса `0x0`.
