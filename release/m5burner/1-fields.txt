@@ -1,0 +1,29 @@
+Firmware name:
+Bruce Pocket: Music, Notes & Files
+
+Category:
+Tools
+
+Supported devices:
+Cardputer ADV  (если такого пункта нет: Cardputer)
+
+Firmware description:
+вставить текст из 2-firmware-description.md
+
+Version:
+1.0.0
+
+Project Link:
+https://github.com/vadymzelenko/firmware-m5stack-adv/tree/claude/upbeat-rubin-go6kms
+
+Version description:
+вставить текст из 3-version-description.md
+
+Firmware package:
+Bruce-CardputerADV.bin
+
+Cover image:
+cover.png
+
+Visibility:
+сначала Private, после проверки на устройстве Public
