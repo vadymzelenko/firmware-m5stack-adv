@@ -106,6 +106,11 @@ public:
     void drawFastVLine(int32_t x, int32_t y, int32_t h, int32_t fg);
     void drawFastHLine(int32_t x, int32_t y, int32_t w, int32_t fg);
     void log_drawString(String s, tftFuncs fn, int32_t x, int32_t y);
+    // Records text that was drawn as pixels, so the WebUI mirror can still show it
+    void logText(const char *s, int32_t x, int32_t y) {
+        log_drawString(s, DRAWSTRING, x, y);
+        restoreLogger();
+    }
     int16_t drawString(const String &string, int32_t x, int32_t y, uint8_t font = 1);
     int16_t drawCentreString(const String &string, int32_t x, int32_t y, uint8_t font = 1);
     int16_t drawRightString(const String &string, int32_t x, int32_t y, uint8_t font = 1);

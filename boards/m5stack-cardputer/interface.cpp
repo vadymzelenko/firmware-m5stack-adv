@@ -1,3 +1,4 @@
+#include "core/kbd_events.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
 #include "hal/bright/bright.h"
@@ -247,6 +248,43 @@ void _post_setup_gpio() {
 void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval, brightCurve); }
 
 /*********************************************************************
+** Function: captureKeys
+** Queues raw key events while a full screen app holds a kbd::Capture
+**********************************************************************/
+static void captureKeys() {
+    static bool g0 = false;
+    bool down = digitalRead(0) == LOW;
+    if (down != g0) {
+        g0 = down;
+        kbd::pushG0(down);
+    }
+    if (UseTCA8418) {
+        if (kb_interrupt || digitalRead(11) == LOW) {
+            while (tca.available() > 0) {
+                int keyEvent = tca.getEvent();
+                uint8_t row, col;
+                mapRawKeyToPhysical(keyEvent & 0x7F, row, col);
+                kbd::pushKey(row, col, keyEvent & 0x80);
+            }
+            tca.writeRegister(TCA8418_REG_INT_STAT, 1);
+            if ((tca.readRegister(TCA8418_REG_INT_STAT) & 0x01) == 0) kb_interrupt = false;
+        }
+    } else {
+        // Classic Cardputer: the matrix only reports what is down, so look for the differences
+        static uint64_t before = 0;
+        uint64_t now = 0;
+        Keyboard.updateKeyList();
+        for (auto &p : Keyboard.keyList()) now |= 1ULL << (p.y * 14 + p.x);
+        for (uint64_t changed = now ^ before; changed; changed &= changed - 1) {
+            int key = __builtin_ctzll(changed);
+            kbd::pushKey(key / 14, key % 14, (now >> key) & 1);
+        }
+        before = now;
+    }
+    kbd::tick();
+}
+
+/*********************************************************************
 ** Function: InputHandler
 ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
 **********************************************************************/
@@ -267,6 +305,12 @@ void InputHandler(void) {
     static bool gui = false;
     static bool alt = false;
     static bool ctrl = false;
+
+    if (kbd::capturing()) {
+        sel = prev = next = up = down = esc = del = gui = alt = ctrl = false;
+        captureKeys();
+        return;
+    }
 
     bool arrow_up = false;
     bool arrow_dw = false;
@@ -577,6 +621,26 @@ void _setup_codec_speaker(bool enable) {
     static constexpr const uint8_t disabled_bulk_data[] = {0};
 
     i2c_bulk_write(&Wire1, ES8311_ADDR, enable ? enabled_bulk_data : disabled_bulk_data);
+}
+
+/*********************************************************************
+** ES8311 helpers used by the MP3 player (modules/pocket/audio_engine.cpp).
+** They return false on the classic Cardputer, whose amplifier has no registers.
+**********************************************************************/
+static bool codecWrite(uint8_t reg, uint8_t value) {
+    if (!UseTCA8418) return false;
+    const uint8_t bulk[] = {2, reg, value, 0};
+    i2c_bulk_write(&Wire1, ES8311_ADDR, bulk);
+    return true;
+}
+bool _codec_speaker_format16() { return codecWrite(0x09, 0x0C); } // SDP_IN: I2S, 16 bit words
+bool _codec_speaker_mute(bool mute) { return codecWrite(0x31, mute ? 0x60 : 0x00); }
+bool _codec_speaker_volume(int8_t halfDb) { // relative to 0 dB (0xBF), INT8_MIN = silent
+    return codecWrite(0x32, halfDb == INT8_MIN ? 0x00 : (uint8_t)(0xBF + (halfDb > 0 ? 0 : halfDb)));
+}
+void _codec_speaker_release() { // back to what the rest of Bruce expects
+    codecWrite(0x09, 0x00);
+    codecWrite(0x32, 0xBF);
 }
 
 /*********************************************************************

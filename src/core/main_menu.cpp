@@ -5,6 +5,10 @@
 
 MainMenu::MainMenu() {
     _menuItems = {
+        &musicMenu,
+        &fileMenu,
+        &notesMenu,
+        &phoneMenu,
         &wifiMenu,
         &bleMenu,
         &rfMenu,
@@ -12,7 +16,6 @@ MainMenu::MainMenu() {
         &fmMenu,
 #endif
         &irMenu,
-        &fileMenu,
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
         &scriptsMenu,
 #endif

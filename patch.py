@@ -2,7 +2,6 @@ import hashlib
 import os
 import subprocess
 from typing import TYPE_CHECKING, Any
-import requests
 
 if TYPE_CHECKING:
     Import: Any = None
@@ -91,33 +90,10 @@ def load_checksum_file(input_file):
         return f.readline().strip()
 
 
-def minify_resource(source, kind):
-    raw = source.read()
-    if os.environ.get("BRUCE_OFFLINE_WEB_ASSETS") == "1":
-        return raw
-    try:
-        response = requests.post(
-            "https://www.toptal.com/developers/" + kind + "-minifier/api/raw"
-            if kind != "css" else "https://www.toptal.com/developers/cssminifier/api/raw",
-            {"input": raw.decode("utf-8")}, timeout=(5, 20))
-        response.raise_for_status()
-        return response.content if response.content.strip() else raw
-    except requests.RequestException:
-        # Original assets remain functional; gzip still runs locally.
-        print("[WEB] Minifier unavailable; embedding original " + kind + " asset")
-        return raw
-
-
-def minify_css(c):
-    return minify_resource(c, "css")
-
-
-def minify_js(js):
-    return minify_resource(js, "javascript")
-
-
-def minify_html(html):
-    return minify_resource(html, "html")
+def minify(source):
+    """Drops indentation and empty lines. Everything stays on this machine, no web service is involved."""
+    lines = (line.strip() for line in source.read().decode("utf-8").splitlines())
+    return "\n".join(line for line in lines if line and not line.startswith("// ")).encode("utf-8")
 
 
 # gzip web files
@@ -137,10 +113,10 @@ def prepare_www_files():
 
     files_to_gzip = []
     for extension in filetypes_to_gzip:
-        files_to_gzip.extend(glob.glob(join(data_src_dir, "*." + extension)))
+        files_to_gzip.extend(sorted(glob.glob(join(data_src_dir, "*." + extension))))
 
     files_checksum = hash_files(files_to_gzip)
-    if files_checksum == checksum:
+    if files_checksum == checksum and exists(HEADER_FILE):
         print("[GZIP & EMBED INTO HEADER] - Nothing to process.")
         return
 
@@ -158,16 +134,8 @@ def prepare_www_files():
 
         for file in files_to_gzip:
             gz_file = file + ".gz"
-            with open(file, "rb") as src, gzip.open(gz_file, "wb") as dst:
-                ext = basename(file).rsplit(".", 1)[-1].lower()
-                if ext == 'html':
-                    minified = minify_html(src)
-                elif ext == 'css':
-                    minified = minify_css(src)
-                elif ext == 'js':
-                    minified = minify_js(src)
-                else:
-                    raise ValueError(f"Unsupported file type: {ext}")
+            with open(file, "rb") as src, gzip.GzipFile(gz_file, "wb", mtime=0) as dst:
+                minified = minify(src)
 
                 # # Output minified file
                 # min_file = file + ".min"

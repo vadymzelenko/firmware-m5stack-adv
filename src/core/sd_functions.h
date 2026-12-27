@@ -16,7 +16,7 @@ struct FileList {
 
 bool setupLittleFS(uint8_t maxFiles = 3);
 
-bool setupSdCard(uint8_t maxFiles = 3);
+bool setupSdCard(uint8_t maxFiles = 6);
 
 void closeSdCard();
 

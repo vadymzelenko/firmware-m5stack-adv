@@ -1,43 +1,42 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bruce</title>
-    <link rel="stylesheet" href="/index.css">
-    <link rel="stylesheet" href="/theme.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bruce</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f3f7,#121117);--card:light-dark(#fff,#1d1b25);--text:light-dark(#1b1924,#eceaf4);--dim:light-dark(#6a6678,#9a95ab);--line:light-dark(#dcd9e5,#35313f);--accent:light-dark(#6b3fd4,#a585ff);--on:light-dark(#fff,#17112a)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+form{width:100%;max-width:340px;background:var(--card);border-radius:16px;padding:24px}
+h1{margin:0 0 4px;font-size:22px}
+p{margin:0 0 20px;color:var(--dim)}
+label{display:block;margin:0 0 14px;font-size:14px;color:var(--dim)}
+input{display:block;width:100%;margin-top:4px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:var(--accent);color:var(--on);font:600 16px system-ui,sans-serif;cursor:pointer}
+input:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#error{color:light-dark(#b3261e,#ff8a80)}
+</style>
 </head>
-
 <body>
-    <div class="dialog-background">
-        <form action="/login" method="POST">
-            <div class="dialog login">
-                <div class="dialog-head">
-                    Login
-                </div>
-                <div class="dialog-body">
-                    <div id="notice" style="display: none;font-weight: bold;padding-bottom: 5px;"></div>
-                    <label for="username" class="oinput-label">Username</label>
-                    <input type="text" name="username" id="username" class="oinput-text-submit"
-                        style="margin-bottom: 10px">
-                    <label for="password" class="oinput-label">Password</label>
-                    <input type="password" name="password" class="oinput-text-submit">
-                </div>
-                <div class="dialog-footer">
-                    <input type="submit" class="btn-action" value="Login">
-                </div>
-            </div>
-        </form>
-    </div>
-    <script>
-        document.getElementById('username').focus();
-
-        const params = new URLSearchParams(location.search);
-        const notice = document.getElementById('notice');
-        if (params.has('failed')) notice.style.display = 'block', notice.textContent = 'Login Failed - Please try again.';
-        else if (params.has('loggedout')) notice.style.display = 'block', notice.textContent = 'You have been logged out successfully.';
-    </script>
+<form action="/login" method="POST">
+<h1>Bruce</h1>
+<p id="hint">Scan the QR code on the device, or log in with the name and password from its screen.</p>
+<p id="error" role="alert" hidden>Wrong user name or password.</p>
+<label><span id="u">User name</span><input name="username" autocomplete="username" autocapitalize="none" required></label>
+<label><span id="p">Password</span><input name="password" type="password" autocomplete="current-password" required></label>
+<button id="b">Log in</button>
+</form>
+<script>
+if (/^(ru|uk|be|kk)/.test(navigator.language)) {
+  document.documentElement.lang = 'ru';
+  hint.textContent = 'Отсканируйте QR-код на экране устройства или введите имя и пароль, которые на нём показаны.';
+  error.textContent = 'Неверное имя или пароль.';
+  u.textContent = 'Имя пользователя';
+  p.textContent = 'Пароль';
+  b.textContent = 'Войти';
+}
+error.hidden = !location.search.includes('failed');
+</script>
 </body>
-
 </html>

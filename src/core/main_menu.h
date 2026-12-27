@@ -11,12 +11,16 @@
 #include "menu_items/FileMenu.h"
 #include "menu_items/IRMenu.h"
 #include "menu_items/OthersMenu.h"
+#include "menu_items/PocketMenus.h"
 #include "menu_items/RFMenu.h"
 #include "menu_items/ScriptsMenu.h"
 #include "menu_items/WifiMenu.h"
 #include "menu_items/WireToolsMenu.h"
 class MainMenu {
 public:
+    MusicMenu musicMenu;
+    NotesMenu notesMenu;
+    PhoneMenu phoneMenu;
     FileMenu fileMenu;
     BleMenu bleMenu;
     ClockMenu clockMenu;

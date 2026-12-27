@@ -14,6 +14,7 @@
  ****************************************************/
 
 #include "TFT_eSPI.h"
+#include <Fonts/unicode5x7.h>
 
 #if defined (ESP32)
   #if defined(CONFIG_IDF_TARGET_ESP32S3)
@@ -3153,7 +3154,9 @@ int16_t TFT_eSPI::textWidth(const char *string, uint8_t font)
 #endif
     {
 #ifdef LOAD_GLCD
-      while (*string++) str_width += 6;
+      for (; *string; string++) {
+        if (!_utf8 || (*string & 0xC0) != 0x80) str_width += 6; // one cell per code point
+      }
 #endif
     }
   }
@@ -3222,8 +3225,15 @@ void TFT_eSPI::drawChar(int32_t x, int32_t y, uint16_t c, uint32_t color, uint32
      ((yd + 8 * size - 1) < _vpY))    // Clip top
     return;
 
-  if (c > 255) return;
-  if (!_cp437 && c > 175) c++;
+  // Bruce ADV: Cyrillic and typographic signs come from an extra 5x7 table
+  const uint8_t *glyph5x7 = c > 0x7F ? font5x7::find(c) : nullptr;
+  if (!glyph5x7) {
+    if (c > 255) glyph5x7 = font5x7::find(0xFFFD);
+    else {
+      if (!_cp437 && c > 175) c++;
+      glyph5x7 = font + c * 5;
+    }
+  }
 
   bool fillbg = (bg != color);
   bool clip = xd < _vpX || xd + 6  * textsize >= _vpW || yd < _vpY || yd + 8 * textsize >= _vpH;
@@ -3235,7 +3245,7 @@ void TFT_eSPI::drawChar(int32_t x, int32_t y, uint16_t c, uint32_t color, uint32
 
     setWindow(xd, yd, xd+5, yd+7);
 
-    for (int8_t i = 0; i < 5; i++ ) column[i] = pgm_read_byte(font + (c * 5) + i);
+    for (int8_t i = 0; i < 5; i++ ) column[i] = pgm_read_byte(glyph5x7 + i);
     column[5] = 0;
 
     for (int8_t j = 0; j < 8; j++) {
@@ -3258,7 +3268,7 @@ void TFT_eSPI::drawChar(int32_t x, int32_t y, uint16_t c, uint32_t color, uint32
       if (i == 5)
         line = 0x0;
       else
-        line = pgm_read_byte(font + (c * 5) + i);
+        line = pgm_read_byte(glyph5x7 + i);
 
       if (size == 1 && !fillbg) { // default size
         for (int8_t j = 0; j < 8; j++) {

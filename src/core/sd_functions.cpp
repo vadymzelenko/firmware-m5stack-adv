@@ -1,4 +1,6 @@
 #include "sd_functions.h"
+#include "core/kbd_events.h"
+#include "modules/pocket/files.h"
 #include "bus_HAL.h"
 #include "display.h" // using displayRedStripe as error msg
 #include "modules/badusb_ble/ducky_typer.h"
@@ -89,7 +91,10 @@ bool setupSdCard(uint8_t maxFiles) {
                 Serial.println("Failed starting SPI Bus");
             } // start SPI communications
             delay(20);
-            if (!SD.begin((int8_t)bruceConfigPins.SDCARD_bus.cs, sdcardSPI, 4000000UL, "/sd", maxFiles)) {
+            // 20 MHz is five times faster and fine for nearly every card, the rest get the old 4 MHz
+            int8_t cs = bruceConfigPins.SDCARD_bus.cs;
+            if (!SD.begin(cs, sdcardSPI, 20000000UL, "/sd", maxFiles) &&
+                !SD.begin(cs, sdcardSPI, 4000000UL, "/sd", maxFiles)) {
                 result = false;
                 Serial.println("SDCard in a different Bus, sdcardSPI failed to mount");
 #if defined(ARDUINO_M5STICK_C_PLUS) || defined(ARDUINO_M5STICK_C_PLUS2)
@@ -585,6 +590,129 @@ void readFs(FS &fs, const String &folder, const String &allowed_ext) {
 }
 
 /*********************************************************************
+**  Function: addFileActions
+**  Adds what Bruce can do with this kind of file (send, run, show...) to `options`.
+**  The arguments must stay alive until the menu is closed.
+**********************************************************************/
+static void addFileActions(FS &fs, const String &filepath, bool &exit) {
+    // custom file formats commands added in front
+    if (filepath.endsWith(".jpg") || filepath.endsWith(".gif") || filepath.endsWith(".bmp") ||
+        filepath.endsWith(".png"))
+        options.insert(options.begin(), {"View Image", [&]() {
+                                             drawImg(fs, filepath, 0, 0, true, -1);
+                                             delay(750);
+                                             while (!check(AnyKeyPress))
+                                                 vTaskDelay(10 / portTICK_PERIOD_MS);
+                                         }});
+    if (filepath.endsWith(".ir")) {
+        options.insert(options.begin(), {"IR Choose cmd", [&]() {
+                                             delay(200);
+                                             chooseCmdIrFile(&fs, filepath);
+                                         }});
+        options.insert(options.begin(), {"IR Tx SpamAll", [&]() {
+                                             delay(200);
+                                             txIrFile(&fs, filepath);
+                                         }});
+    }
+    if (filepath.endsWith(".sub"))
+        options.insert(options.begin(), {"Subghz Tx", [&]() {
+                                             delay(200);
+                                             RfCodes data{};
+
+                                             if (readSubFile(&fs, filepath, data)) txSubFile(data);
+                                         }});
+#if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
+    if (filepath.endsWith(".bjs") || filepath.endsWith(".js")) {
+        options.insert(options.begin(), {"JS Script Run", [&]() {
+                                             delay(200);
+                                             run_bjs_script_headless(fs, filepath);
+                                             exit = true;
+                                         }});
+    }
+#endif
+#if defined(USB_as_HID)
+    if (filepath.endsWith(".txt")) {
+        options.push_back({"BadUSB Run", [&]() {
+                               ducky_startKb(hid_usb, false);
+                               key_input(fs, filepath, hid_usb);
+                               delete hid_usb;
+                               hid_usb = nullptr;
+                               // TODO: reinit serial port
+                           }});
+        options.push_back({"USB HID Type", [&]() {
+                               String t = readSmallFile(fs, filepath);
+                               displayRedStripe("Typing");
+                               key_input_from_string(t);
+                           }});
+    }
+    if (filepath.endsWith(".enc")) { // encrypted files
+        options.insert(options.begin(), {"Decrypt+Type", [&]() {
+                                             String plaintext = readDecryptedFile(fs, filepath);
+                                             if (plaintext.length() == 0)
+                                                 return displayError(
+                                                     "Decryption failed", true
+                                                 ); // file is too big or cannot read, or cancelled
+                                             // else
+                                             plaintext.trim(); // remove newlines
+                                             key_input_from_string(plaintext);
+                                         }});
+    }
+#endif
+    if (filepath.endsWith(".enc")) { // encrypted files
+        options.insert(options.begin(), {"Decrypt+Show", [&]() {
+                                             String plaintext = readDecryptedFile(fs, filepath);
+                                             delay(200);
+                                             if (plaintext.length() == 0)
+                                                 return displayError("Decryption failed", true);
+                                             plaintext.trim(); // remove newlines
+                                                               // if(plaintext.length()<..)
+                                             displaySuccess(plaintext, true);
+                                             // else
+                                             // TODO: show in the text viewer
+                                         }});
+    }
+#if defined(HAS_SPEAKER)
+    if (isAudioFile(filepath))
+        options.insert(options.begin(), {"Play Audio", [&]() {
+                                             delay(200);
+                                             check(AnyKeyPress);
+                                             // playAudioFile(&fs, filepath);
+                                             musicPlayerUI(&fs, filepath);
+                                         }});
+#endif
+    // generate qr codes from small files (<3K)
+    size_t filesize = getFileSize(fs, filepath);
+    // Serial.println(filesize);
+    if (filesize < SAFE_STACK_BUFFER_SIZE && filesize > 0) {
+        options.push_back({"QR code", [&]() {
+                               delay(200);
+                               qrcode_display(readSmallFile(fs, filepath));
+                           }});
+        options.push_back({"CRC32", [&]() {
+                               delay(200);
+                               displaySuccess(crc32File(fs, filepath), true);
+                           }});
+        options.push_back({"MD5", [&]() {
+                               delay(200);
+                               displaySuccess(md5File(fs, filepath), true);
+                           }});
+    }
+}
+
+// The same actions for the file manager. path = "/sd/..." or "/littlefs/..."
+void bruceFileActions(const std::string &path) {
+    kbd::Release release; // everything below uses the classic menus
+    bool sd = path.compare(0, 4, "/sd/") == 0, exit = false;
+    FS &fs = sd ? (FS &)SD : (FS &)LittleFS;
+    String filepath = path.substr(sd ? 3 : 9).c_str();
+    options.clear();
+    addFileActions(fs, filepath, exit);
+    options.push_back({"View as text", [&]() { viewFile(fs, filepath); }});
+    options.push_back({"Close Menu", []() {}});
+    loopOptions(options);
+}
+
+/*********************************************************************
 **  Function: loopSD
 **  Where you choose what to do with your SD Files
 **********************************************************************/
@@ -735,108 +863,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
             if (&fs == &LittleFS && sdcardMounted)
                 options.push_back({"Copy->SD", [=]() { copyToFs(LittleFS, SD, filepath); }});
 
-            // custom file formats commands added in front
-            if (filepath.endsWith(".jpg") || filepath.endsWith(".gif") || filepath.endsWith(".bmp") ||
-                filepath.endsWith(".png"))
-                options.insert(options.begin(), {"View Image", [&]() {
-                                                     drawImg(fs, filepath, 0, 0, true, -1);
-                                                     delay(750);
-                                                     while (!check(AnyKeyPress))
-                                                         vTaskDelay(10 / portTICK_PERIOD_MS);
-                                                 }});
-            if (filepath.endsWith(".ir")) {
-                options.insert(options.begin(), {"IR Choose cmd", [&]() {
-                                                     delay(200);
-                                                     chooseCmdIrFile(&fs, filepath);
-                                                 }});
-                options.insert(options.begin(), {"IR Tx SpamAll", [&]() {
-                                                     delay(200);
-                                                     txIrFile(&fs, filepath);
-                                                 }});
-            }
-            if (filepath.endsWith(".sub"))
-                options.insert(options.begin(), {"Subghz Tx", [&]() {
-                                                     delay(200);
-                                                     RfCodes data{};
-
-                                                     if (readSubFile(&fs, filepath, data)) txSubFile(data);
-                                                 }});
-#if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
-            if (filepath.endsWith(".bjs") || filepath.endsWith(".js")) {
-                options.insert(options.begin(), {"JS Script Run", [&]() {
-                                                     delay(200);
-                                                     run_bjs_script_headless(fs, filepath);
-                                                     exit = true;
-                                                 }});
-            }
-#endif
-#if defined(USB_as_HID)
-            if (filepath.endsWith(".txt")) {
-                options.push_back({"BadUSB Run", [&]() {
-                                       ducky_startKb(hid_usb, false);
-                                       key_input(fs, filepath, hid_usb);
-                                       delete hid_usb;
-                                       hid_usb = nullptr;
-                                       // TODO: reinit serial port
-                                   }});
-                options.push_back({"USB HID Type", [&]() {
-                                       String t = readSmallFile(fs, filepath);
-                                       displayRedStripe("Typing");
-                                       key_input_from_string(t);
-                                   }});
-            }
-            if (filepath.endsWith(".enc")) { // encrypted files
-                options.insert(options.begin(), {"Decrypt+Type", [&]() {
-                                                     String plaintext = readDecryptedFile(fs, filepath);
-                                                     if (plaintext.length() == 0)
-                                                         return displayError(
-                                                             "Decryption failed", true
-                                                         ); // file is too big or cannot read, or cancelled
-                                                     // else
-                                                     plaintext.trim(); // remove newlines
-                                                     key_input_from_string(plaintext);
-                                                 }});
-            }
-#endif
-            if (filepath.endsWith(".enc")) { // encrypted files
-                options.insert(options.begin(), {"Decrypt+Show", [&]() {
-                                                     String plaintext = readDecryptedFile(fs, filepath);
-                                                     delay(200);
-                                                     if (plaintext.length() == 0)
-                                                         return displayError("Decryption failed", true);
-                                                     plaintext.trim(); // remove newlines
-                                                                       // if(plaintext.length()<..)
-                                                     displaySuccess(plaintext, true);
-                                                     // else
-                                                     // TODO: show in the text viewer
-                                                 }});
-            }
-#if defined(HAS_SPEAKER)
-            if (isAudioFile(filepath))
-                options.insert(options.begin(), {"Play Audio", [&]() {
-                                                     delay(200);
-                                                     check(AnyKeyPress);
-                                                     // playAudioFile(&fs, filepath);
-                                                     musicPlayerUI(&fs, filepath);
-                                                 }});
-#endif
-            // generate qr codes from small files (<3K)
-            size_t filesize = getFileSize(fs, filepath);
-            // Serial.println(filesize);
-            if (filesize < SAFE_STACK_BUFFER_SIZE && filesize > 0) {
-                options.push_back({"QR code", [&]() {
-                                       delay(200);
-                                       qrcode_display(readSmallFile(fs, filepath));
-                                   }});
-                options.push_back({"CRC32", [&]() {
-                                       delay(200);
-                                       displaySuccess(crc32File(fs, filepath), true);
-                                   }});
-                options.push_back({"MD5", [&]() {
-                                       delay(200);
-                                       displaySuccess(md5File(fs, filepath), true);
-                                   }});
-            }
+            addFileActions(fs, filepath, exit);
             options.push_back({"Close Menu", [&]() { yield(); }});
             options.push_back({"Main Menu", [&]() { exit = true; }});
             loopOptions(options);

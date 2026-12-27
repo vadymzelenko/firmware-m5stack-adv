@@ -244,3 +244,5 @@ trimmed or adapted. Each retains its original author's license.
   `platformio-espressif32-sunton` board support.
 - **`lib/mquickjs_headers`** — headers generated from the **mquickjs** fork
   above (see `gen_mqjs_headers.py`).
+- **`src/modules/pocket/qrcodegen`** — QR Code generator library (C) by Project
+  Nayuki (MIT), from <https://github.com/nayuki/QR-Code-generator>.
