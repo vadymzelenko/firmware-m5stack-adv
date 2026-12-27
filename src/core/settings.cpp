@@ -1751,10 +1751,10 @@ void setTheme() {
              bruceConfig.theme.fs = 0;
              bruceConfig.secColor = DEFAULT_SECCOLOR;
              bruceConfig.bgColor = TFT_BLACK;
-             bruceConfig.setUiColor(DEFAULT_PRICOLOR);
+             bruceConfig.setUiColor(DEFAULT_PRICOLOR, &bruceConfig.secColor);
 #ifdef HAS_RGB_LED
              bruceConfig.ledBright = 50;
-             bruceConfig.ledColor = 0x960064;
+             bruceConfig.ledColor = 0x964000;
              bruceConfig.ledEffect = 0;
              bruceConfig.ledEffectSpeed = 5;
              bruceConfig.ledEffectDirection = 1;

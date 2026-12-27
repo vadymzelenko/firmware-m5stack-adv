@@ -771,16 +771,19 @@ bool sdcard_mount(uint8_t pdrv, const char *path, uint8_t max_files, bool format
       free(work);
       if (res != FR_OK) {
         log_e("f_mkfs failed: %s", fferr2str[res]);
+        f_mount(NULL, drv, 0);  // before the call below frees fs
         esp_vfs_fat_unregister_path(path);
         return false;
       }
       res = f_mount(fs, drv, 1);
       if (res != FR_OK) {
         log_e("f_mount failed: %s", fferr2str[res]);
+        f_mount(NULL, drv, 0);  // before the call below frees fs
         esp_vfs_fat_unregister_path(path);
         return false;
       }
     } else {
+      f_mount(NULL, drv, 0);  // before the call below frees fs
       esp_vfs_fat_unregister_path(path);
       return false;
     }

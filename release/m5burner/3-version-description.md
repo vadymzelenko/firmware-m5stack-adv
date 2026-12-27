@@ -1,12 +1,16 @@
-**First release, based on Bruce 1.17**
+**1.0.1**
+
+- Startup protection against a problem microSD card or old Bruce settings: the firmware now uses its own settings files, tries the card at a lower speed after a failed start, then starts without it
+- If a start fails, the reason is shown on the screen
+- New Style screen with live preview: Config > Style
+- New default amber style
+
+**1.0.0**, based on Bruce 1.17
 
 - New MP3 player with a library index, shuffle, search and pocket mode
 - New file manager and text viewer
 - New notes app with English and Cyrillic input
 - New mobile web page with multi-file upload and QR code login
-- New main menu entries: Music, Files, Notes, Phone
-- Cyrillic text is displayed throughout the firmware
-- Faster microSD access
 - Removed NRF24, LoRa, Ethernet, GPS and RFID
 
 This is an early release. Please report problems on the project page.

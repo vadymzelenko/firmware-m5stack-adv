@@ -1,6 +1,8 @@
 #include "core/main_menu.h"
 #include <globals.h>
 
+#include "core/boot_guard.h"
+
 #include "core/bus_HAL.h"
 #include "core/powerSave.h"
 #include "core/ram_profile.h"
@@ -184,9 +186,13 @@ void begin_storage() {
         setupLittleFS();
     }
     RAM_LOG("after LittleFS");
-    bool checkFS = setupSdCard();
+    bootguard::stage("sd card");
+    bool checkFS = bootguard::failures() < 2 && setupSdCard();
+    bootguard::stage("settings");
     bruceConfig.fromFile(checkFS);
     bruceConfigPins.fromFile(checkFS);
+    // Below 20% the backlight is off or nearly so: a stored 0% would look like a dead device
+    if (bruceConfig.bright < 20 || bootguard::failures()) bruceConfig.bright = 100;
 }
 
 /*********************************************************************
@@ -460,6 +466,7 @@ void setup() {
     ); // Must be invoked before Serial.begin(). Default is 256 chars
     Serial.begin(115200);
 
+    bootguard::begin();
     log_d("Total heap: %d", ESP.getHeapSize());
     log_d("Free heap: %d", ESP.getFreeHeap());
     bool psramStarted = psramInit();
@@ -491,17 +498,23 @@ void setup() {
     tft.init();
     tft.setRotation(bruceConfigPins.rotation);
     tft.fillScreen(TFT_BLACK);
+    bootguard::report();
     // bruceConfig is not read yet.. just to show something on screen due to long boot time
-    tft.setTextColor(TFT_PURPLE, TFT_BLACK);
+    tft.setTextColor(DEFAULT_PRICOLOR, TFT_BLACK);
     tft.drawCentreString("Booting", tft.width() / 2, tft.height() / 2, 1);
     RAM_LOG("first-display-elem"); // first element drawn on screen
 
     _pre_storage_gpio();
+    bootguard::stage("littlefs");
     begin_storage();
     RAM_LOG("after-storage"); // bruceConfig/bruceConfigPins loaded from FS
+    bootguard::stage("screen");
     begin_tft();
+    bootguard::stage("clock");
     init_clock();
-    init_led();
+    bootguard::stage("led");
+    if (!bootguard::failures()) init_led();
+    bootguard::stage("wifi country");
     RAM_LOG("after-tft-clock-led");
 
     options.reserve(20); // preallocate some options space to avoid fragmentation
@@ -523,12 +536,14 @@ void setup() {
     esp_wifi_set_country(&country);
 
     // Some GPIO Settings (such as CYD's brightness control must be set after tft and sdcard)
+    bootguard::stage("keyboard");
     _post_setup_gpio();
     // Some board interfaces initialize or reset the backlight in post-setup,
     // so re-apply the stored brightness after that stage completes.
     setBrightness(bruceConfig.bright, false);
     // end of post gpio begin
 
+    bootguard::stage("input");
     inputLockInit();
 #if defined(HAS_RESISTIVE_TOUCH)
     // Runs before the input task exists; asks for the calibration when nothing is stored in the NVS
@@ -545,9 +560,13 @@ void setup() {
     );
     _late_setup_gpio();
 #if !defined(USE_DUMMY_TFT)
+    bootguard::stage("theme");
     bruceConfig.openThemeFile(bruceConfig.themeFS(), bruceConfig.themePath, false);
-    if (!bruceConfig.instantBoot) {
+    bootguard::ready();
+    if (!bruceConfig.instantBoot && !bootguard::failures()) {
+        bootguard::stage("logo");
         boot_screen_anim();
+        bootguard::stage("boot sound");
         startup_sound();
     }
     if (bruceConfig.wifiAtStartup) {
@@ -565,6 +584,7 @@ void setup() {
     //  start a task to handle serial commands while the webui is running
     startSerialCommandsHandlerTask(true);
 
+    bootguard::done();
     wakeUpScreen();
     if (bruceConfig.startupApp != "" && !startupApp.startApp(bruceConfig.startupApp)) {
         bruceConfig.setStartupApp("");

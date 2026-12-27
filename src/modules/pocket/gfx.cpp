@@ -100,8 +100,8 @@ Colors colors() {
     c.accent = bruceConfig.priColor;
     bool darkBg = luma(c.bg) < 3150;
     c.text = darkBg ? 0xFFFF : 0x0000;
-    c.dim = blend(c.bg, c.text, 150);
-    c.panel = blend(c.bg, c.accent, 60);
+    c.dim = blend(c.bg, c.text, 140);
+    c.panel = blend(c.bg, c.text, 32);
     c.onAccent = luma(c.accent) > 3150 ? 0x0000 : 0xFFFF;
     return c;
 }

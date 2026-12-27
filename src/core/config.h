@@ -43,7 +43,7 @@ public:
         bool allowGetCreds;
     };
 
-    const char *filepath = "/bruce.conf";
+    const char *filepath = "/bruceADV.conf";
 
     //  Settings
     int dimmerSet = 60;
@@ -61,7 +61,7 @@ public:
 #ifdef HAS_RGB_LED
     // Led
     int ledBright = 50;
-    uint32_t ledColor = 0x960064;
+    uint32_t ledColor = 0x964000;
     int ledBlinkEnabled = 1;
     int ledEffect = 0;
     int ledEffectSpeed = 5;

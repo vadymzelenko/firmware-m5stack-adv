@@ -1,4 +1,5 @@
 #include "sd_functions.h"
+#include "core/boot_guard.h"
 #include "core/kbd_events.h"
 #include "modules/pocket/files.h"
 #include "bus_HAL.h"
@@ -93,7 +94,7 @@ bool setupSdCard(uint8_t maxFiles) {
             delay(20);
             // 20 MHz is five times faster and fine for nearly every card, the rest get the old 4 MHz
             int8_t cs = bruceConfigPins.SDCARD_bus.cs;
-            if (!SD.begin(cs, sdcardSPI, 20000000UL, "/sd", maxFiles) &&
+            if (!(bootguard::failures() == 0 && SD.begin(cs, sdcardSPI, 20000000UL, "/sd", maxFiles)) &&
                 !SD.begin(cs, sdcardSPI, 4000000UL, "/sd", maxFiles)) {
                 result = false;
                 Serial.println("SDCard in a different Bus, sdcardSPI failed to mount");
@@ -896,7 +897,7 @@ void viewFile(FS &fs, const String &filepath) {
 **********************************************************************/
 bool checkLittleFsSize() {
     if ((LittleFS.totalBytes() - LittleFS.usedBytes()) < 4096) {
-        displayError("LittleFS is Full", true);
+        displayError("LittleFS is Full", xHandle != nullptr); // no keys yet during startup
         return false;
     } else return true;
 }

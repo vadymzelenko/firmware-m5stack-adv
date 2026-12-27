@@ -199,7 +199,7 @@ public:
         const char *wiringQrUrl = nullptr;
     };
 
-    const char *filepath = "/brucePins.conf";
+    const char *filepath = "/bruceADVpins.conf";
 
     // SPI Buses
 

@@ -6,6 +6,7 @@
 #include "core/settings.h"
 #include "core/utils.h"
 #include "core/wifi/wifi_common.h"
+#include "modules/pocket/style.h"
 #ifdef HAS_RGB_LED
 #include "core/led_control.h"
 #endif
@@ -24,6 +25,7 @@ void ConfigMenu::optionsMenu() {
         }
 
         std::vector<Option> localOptions = {
+            {"Style",         stylePicker                  },
             {"Display & UI",  [this]() { displayUIMenu(); }},
 #ifdef HAS_RGB_LED
             {"LED Config",    [this]() { ledMenu(); }      },

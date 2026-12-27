@@ -11,7 +11,7 @@ Firmware description:
 вставить текст из 2-firmware-description.md
 
 Version:
-1.0.0
+1.0.1
 
 Project Link:
 https://github.com/vadymzelenko/firmware-m5stack-adv/tree/claude/upbeat-rubin-go6kms
