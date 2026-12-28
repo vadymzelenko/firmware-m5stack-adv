@@ -107,7 +107,7 @@ void rf_bruteforce() {
             {"Frequency: " + String(brute_frequency, 2), [&]() { option = 1; }},
             {String("Protocol: ") + proto.name, [&]() { option = 2; }},
             {"Repeats: " + String(brute_repeats), [&]() { option = 3; }},
-            {"Main Menu", [&]() { option = 5; }},
+            {"Desktop", [&]() { option = 5; }},
         };
         loopOptions(options);
 

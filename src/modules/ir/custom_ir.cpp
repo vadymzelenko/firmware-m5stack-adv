@@ -54,7 +54,7 @@ void selectRecentIrMenu() {
                                selected_code = recent_ircode;
                            }});
     }
-    options.push_back({"Main Menu", [&]() { exit = true; }});
+    options.push_back({"Desktop", [&]() { exit = true; }});
 
     int idx = 0;
     while (1) {
@@ -721,7 +721,7 @@ bool chooseCmdIrFile(FS *fs, const String &filepath) {
                                }});
         }
     }
-    options.push_back({"Main Menu", [&]() {
+    options.push_back({"Desktop", [&]() {
                            actionTaken = true;
                            exit = true;
                            goToMainMenu = true;
@@ -771,7 +771,7 @@ bool chooseCmdIrFile(FS *fs, const String &filepath) {
         // Reset returnToMenu so loopOptions chain doesn't cascade-exit everything
         returnToMenu = false;
     }
-    // true  = go to main menu (long press or "Main Menu" item selected)
+    // true  = go to main menu (long press or "Desktop" item selected)
     // false = go back to file browser (short Esc press)
     return goToMainMenu;
 }

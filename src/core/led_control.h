@@ -21,6 +21,7 @@ CRGB hsvToRgb(uint16_t h, uint8_t s, uint8_t v);
 uint32_t alterOneColorChannel(uint32_t color, uint16_t newR, uint16_t newG, uint16_t newB);
 
 void beginLed();
+void showLeds();
 void blinkLed(int blinkTime = 50);
 
 void setLedColor(CRGB color);

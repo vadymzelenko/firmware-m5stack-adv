@@ -415,6 +415,9 @@ std::string windowSwitcher() {
                 if (selected >= (int)open_.size()) selected = std::max(0, (int)open_.size() - 1);
                 break;
             }
+            case kbd::Char:
+                if (globalKey(ev) && leaving()) return DESKTOP; // Alt + F and so on, the caller takes the target
+                continue;
             default: continue;
         }
         all();

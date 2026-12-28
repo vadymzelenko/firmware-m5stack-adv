@@ -508,7 +508,7 @@ int loopOptions(
         shell::statusBar(ui::ellipsis(title.c_str(), 13));
         list.selected = index;
         list.draw();
-        ui::footer("Enter=select   Esc=back   Alt+Tab=windows");
+        ui::footer("Enter=select  Esc=back  Alt+Tab=next");
     };
     setStatus();
     drawAll();

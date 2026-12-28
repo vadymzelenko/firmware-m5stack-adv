@@ -1,3 +1,11 @@
+**1.1.0**
+
+- New interface: desktop with outlined icons, status bar, one look for all menus
+- Multitasking: Alt+Tab between Music, Files, Notes and Code, music plays in the background
+- New Code app: JavaScript editor with autocompletion and error checking
+- Settings page on the phone
+- Fixed a rare restart during start-up and one when an LED effect was chosen
+
 **1.0.2**
 
 - Fixed the backlight control on the ADV: the screen could stay black with an amber LED when a low brightness was stored on the microSD card

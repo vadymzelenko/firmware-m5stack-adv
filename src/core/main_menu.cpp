@@ -5,6 +5,7 @@
 #include "modules/pocket/gfx.h"
 #include "modules/pocket/music.h"
 #include "modules/pocket/player.h"
+#include "modules/pocket/settings_api.h"
 #include "modules/pocket/shell.h"
 #include "modules/pocket/ui.h"
 #include "mykeyboard.h"
@@ -25,7 +26,7 @@ MainMenu::MainMenu()
         {&codeMenu,      "code",     "Code",      Icon::Code,      false, closeCode       },
         {&phoneMenu,     "phone",    "Phone",     Icon::Phone,     true,  closePhone      },
         {&wifiMenu,      "wifi",     "WiFi",      Icon::Wifi,      true,  nullptr         },
-        {&bleMenu,       "ble",      "Bluetooth", Icon::Bluetooth, true,  nullptr         },
+        {&bleMenu,       "ble",      "BLE",       Icon::Bluetooth, true,  nullptr         },
         {&rfMenu,        "rf",       "RF",        Icon::Antenna,   true,  nullptr         },
         {&fmMenu,        "fm",       "FM",        Icon::Radio,     true,  nullptr         },
         {&irMenu,        "ir",       "IR",        Icon::Remote,    false, nullptr         },
@@ -50,7 +51,8 @@ void MainMenu::begin() {
     shell::setApps(std::move(apps));
     ui::onWait = [] {
         checkReboot();
-        return interpreter_state > 0; // a script was started over serial or from the phone
+        // A script was started over serial or from the phone, or the phone changed the colours
+        return interpreter_state > 0 || settings::takeLookChanged();
     };
 
     kbd::Capture capture; // held from one app to the next, so the state of Alt is not lost

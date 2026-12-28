@@ -325,7 +325,7 @@ static void testDesktop(const std::string &sd) {
         {"code", "Code", Icon::Code, closeCode},
         {"phone", "Phone", Icon::Phone},
         {"wifi", "WiFi", Icon::Wifi},
-        {"ble", "Bluetooth", Icon::Bluetooth},
+        {"ble", "BLE", Icon::Bluetooth},
         {"rf", "RF", Icon::Antenna},
         {"fm", "FM", Icon::Radio},
         {"ir", "IR", Icon::Remote},
@@ -418,6 +418,13 @@ static void testDesktop(const std::string &sd) {
         CHECK(!fake.open);
         CHECK(shell::windows().empty());
     });
+    ch('n', ALT); // the global keys work here too
+    wait(200);
+    at([] {
+        CHECK_EQ(shell::windows().size(), 1u);
+        CHECK_EQ(shell::windows()[0].id, std::string("notes"));
+    });
+    key(Esc);
     key(Esc);
     ch('q');
     key(Enter);

@@ -48,7 +48,7 @@ void ConfigMenu::optionsMenu() {
         }
 
         localOptions.push_back({"About", showDeviceInfo});
-        localOptions.push_back({"Main Menu", []() {}});
+        localOptions.push_back({"Desktop", []() {}});
 
         int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Settings");
 

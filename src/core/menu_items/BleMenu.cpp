@@ -44,5 +44,5 @@ void BleMenu::optionsMenu() {
 #endif
     addOptionToMainMenu();
 
-    loopOptions(options, MENU_TYPE_SUBMENU, "Bluetooth", 0, false);
+    loopOptions(options, MENU_TYPE_SUBMENU, "BLE", 0, false);
 }

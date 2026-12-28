@@ -343,6 +343,8 @@ void InputHandler(void) {
         bool upPulse = false;
         bool downPulse = false;
         bool delPulse = false;
+        bool escPulse = false; // a short tap may be over before this runs
+        bool selPulse = false;
         bool keyPulse = false;
         keyStroke key;
 
@@ -378,11 +380,13 @@ void InputHandler(void) {
                 if (keyVal == KEY_BACKSPACE && col == 13) {
                     del = pressed;
                     esc = pressed;
-                    if (pressed) delPulse = true;
+                    if (pressed) delPulse = escPulse = true;
                 } else if (keyVal == '`') {
                     esc = pressed;
+                    if (pressed) escPulse = true;
                 } else if (keyVal == KEY_ENTER && col == 13) {
                     sel = pressed;
+                    if (pressed) selPulse = true;
                 } else if (keyVal == ';') {
                     up = pressed;
                     arrow_up = pressed;
@@ -532,8 +536,8 @@ void InputHandler(void) {
         PrevPress = prevPulse;
         UpPress = upPulse;
         DownPress = downPulse;
-        if (!SelPress) SelPress = sel;
-        EscPress = esc;
+        if (!SelPress) SelPress = sel || selPulse;
+        EscPress = esc || escPulse;
         tm = now;
     } else {
         static bool altUsed = false; // one action for one press

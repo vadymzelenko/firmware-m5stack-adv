@@ -384,7 +384,7 @@ void brucegotchi_start() {
                 {"Find friends", yield},
                 {"Pwngrid spam", send_pwnagotchi_beacon_main},
                 {channel_status.c_str(), toggle_all_channels},
-                {"Main Menu", lambdaHelper(set_pwnagotchi_exit, true)},
+                {"Desktop", lambdaHelper(set_pwnagotchi_exit, true)},
             };
             loopOptions(options);
             tft.fillScreen(bruceConfig.bgColor);

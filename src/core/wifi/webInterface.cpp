@@ -660,7 +660,7 @@ void loopOptionsWebUi() {
         kbd::Capture capture;
         gfx::clear(gfx::colors().bg);
         ui::header("Phone");
-        pick = ui::menu("Connect the phone via", {"Wi-Fi network (router)", "Hotspot of this device"});
+        pick = ui::menu("Connect the phone via", {"Wi-Fi network (router)", "Hotspot of the device"});
     }
     if (pick >= 0) startWebUi(pick == 1);
 }

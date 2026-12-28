@@ -249,7 +249,9 @@ static void window(int x, int y, int w, int h) {
 int menu(const std::string &title, const std::vector<std::string> &items, int selected) {
     Colors c = colors();
     const int rows = std::min<int>(items.size(), 7);
-    const int w = 194, h = 19 + rows * 15 + 4, x = (W - w) / 2, y = (H - h) / 2;
+    size_t longest = 0;
+    for (auto &i : items) longest = std::max(longest, utf8::length(i.c_str()));
+    const int w = std::min<int>(std::max<int>(194, longest * 9 + 24), W - 6), h = 19 + rows * 15 + 4, x = (W - w) / 2, y = (H - h) / 2;
     const int cells = (w - 24) / 9;
     window(x, y, w, h);
     text(x + 8, y + 4, ellipsis(title, cells).c_str(), cells, M, c.accent, c.bg);

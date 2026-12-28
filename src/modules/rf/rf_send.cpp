@@ -118,7 +118,7 @@ void select_menu_option(bool keeloq) {
 
     options.emplace_back("Repeat", [] { set_option(REPEAT); });
     options.emplace_back("Close Menu", [] { set_option(CLOSE_MENU); });
-    options.emplace_back("Main Menu", [] { set_option(MAIN_MENU); });
+    options.emplace_back("Desktop", [] { set_option(MAIN_MENU); });
 
     loopOptions(options);
 }

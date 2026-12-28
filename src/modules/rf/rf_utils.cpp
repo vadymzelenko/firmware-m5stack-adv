@@ -541,7 +541,7 @@ struct RfCodes selectRecentRfMenu() {
     if (!recent_rfcodes.empty()) {
         options.emplace_back("Clear Recent", []() { recent_rfcodes.clear(); });
     }
-    options.emplace_back("Main Menu", []() {});
+    options.emplace_back("Desktop", []() {});
 
     loopOptions(options);
     options.clear();

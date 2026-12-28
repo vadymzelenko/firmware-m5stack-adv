@@ -78,7 +78,7 @@ void ScrollableTextArea::show(bool force) {
         update();
         yield();
     }
-    while (!check(SelPress)) {
+    while (!check(SelPress) && !check(EscPress)) {
         update();
         yield();
     }

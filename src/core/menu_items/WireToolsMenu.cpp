@@ -19,7 +19,7 @@ void WireToolsMenu::optionsMenu() {
     };
     addOptionToMainMenu();
 
-    loopOptions(options, MENU_TYPE_SUBMENU, "Wire Tools");
+    loopOptions(options, MENU_TYPE_SUBMENU, "Wires");
 }
 
 #endif

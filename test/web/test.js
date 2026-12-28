@@ -102,6 +102,7 @@ const mock = require('./mock');
   await pg.click('[data-tab=settings]'); await pg.waitForSelector('#groups .card');
   assert.equal(await pg.$$eval('#groups .card', a => a.length), 7);
   assert(!/undefined/.test(await pg.textContent('#groups')), 'a label is missing');
+  await pg.waitForFunction(() => document.querySelector('#toast').hidden);
   await shot('settings');
   if (shots) await pg.screenshot({path: `${shots}/web-settings-all.png`, fullPage: true});
   const last = () => dev.state.set[dev.state.set.length - 1], sent = n => { const e = Date.now() + 3000; return (async () => { while (dev.state.set.length < n) { assert(Date.now() < e, 'nothing was sent'); await pg.waitForTimeout(20); } })(); };

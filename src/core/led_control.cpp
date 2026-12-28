@@ -14,6 +14,15 @@
 
 CRGB leds[LED_COUNT];
 
+// The effect task, the menus and the web page may all want to show at once, which the RMT driver answers
+// with an abort.
+void showLeds() {
+    static SemaphoreHandle_t lock = xSemaphoreCreateMutex();
+    xSemaphoreTake(lock, portMAX_DELAY);
+    FastLED.show();
+    xSemaphoreGive(lock);
+}
+
 bool isPreviewLed = false;
 CRGB previewLedColor;
 int previewLedEffect;
@@ -80,13 +89,15 @@ uint32_t alterOneColorChannel(uint32_t color, uint16_t newR, uint16_t newG, uint
 
 TaskHandle_t ledEffectTaskHandle = NULL;
 
+static volatile bool stopEffect = false;
+
 void ledEffectTask(void *pvParameters) {
     short hueStep = 360 / LED_COUNT;
     short offset = 0;
     int currentLED = 0;
     int frame = 0;
     uint64_t start_time = esp_timer_get_time() / 1000;
-    while (1) {
+    while (!stopEffect) {
         CRGB baseColor = isPreviewLed ? previewLedColor : bruceConfig.ledColor;
         int ledEffect = isPreviewLed ? previewLedEffect : bruceConfig.ledEffect;
         int ledEffectSpeed = isPreviewLed ? previewLedEffectSpeed : bruceConfig.ledEffectSpeed;
@@ -286,9 +297,11 @@ void ledEffectTask(void *pvParameters) {
             frame++;
         }
 
-        FastLED.show();
+        showLeds();
         vTaskDelay(pdMS_TO_TICKS(50));
     }
+    ledEffectTaskHandle = NULL;
+    vTaskDelete(NULL);
 }
 
 void beginLed() {
@@ -363,7 +376,7 @@ void setLedColor(CRGB color) {
 #endif
     } else {
         for (int i = 0; i < LED_COUNT; i++) leds[i] = color;
-        FastLED.show();
+        showLeds();
     }
 }
 
@@ -378,7 +391,7 @@ void setLedBrightness(int value) {
     value = max(0, min(100, value));
     int bright = 255 * value / 100;
     FastLED.setBrightness(bright);
-    FastLED.show();
+    showLeds();
 }
 
 #define BrucePurple 9830500 // Custom purple color for Bruce
@@ -736,12 +749,15 @@ void ledSetup() {
 void ledEffects(bool enable) {
     if (enable) {
         if (ledEffectTaskHandle == NULL) {
-            xTaskCreate(ledEffectTask, "LedEffect", 2048, NULL, 1, &ledEffectTaskHandle);
+            stopEffect = false;
+            // The first show() sets up the driver, 2 KB are not enough when an interrupt comes in
+            xTaskCreate(ledEffectTask, "LedEffect", 4096, NULL, 1, &ledEffectTaskHandle);
         }
     } else {
         if (ledEffectTaskHandle != NULL) {
-            vTaskDelete(ledEffectTaskHandle);
-            ledEffectTaskHandle = NULL;
+            // Deleted from outside it could keep the lock of the LED driver
+            stopEffect = true;
+            for (int i = 0; i < 50 && ledEffectTaskHandle; i++) delay(10);
         }
     }
 }

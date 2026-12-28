@@ -803,7 +803,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
                 };
                 if (fileToCopy != "") options.push_back({"Paste", [=, &fs]() { pasteFile(fs, Folder); }});
                 options.push_back({"Close Menu", [&]() { yield(); }});
-                options.push_back({"Main Menu", [&]() { exit = true; }});
+                options.push_back({"Desktop", [&]() { exit = true; }});
                 loopOptions(options);
                 tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
                 reload = true;
@@ -820,7 +820,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
                      }},
                     {"Delete", [=, &fs]() { deleteFromSd(fs, Folder + "/" + fileList[index].filename); }},
                     {"Close Menu", [&]() { yield(); }},
-                    {"Main Menu", [&]() { exit = true; }},
+                    {"Desktop", [&]() { exit = true; }},
                 };
                 loopOptions(options);
                 tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
@@ -853,7 +853,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
 
             addFileActions(fs, filepath, exit);
             options.push_back({"Close Menu", [&]() { yield(); }});
-            options.push_back({"Main Menu", [&]() { exit = true; }});
+            options.push_back({"Desktop", [&]() { exit = true; }});
             loopOptions(options);
             tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
             reload = true;

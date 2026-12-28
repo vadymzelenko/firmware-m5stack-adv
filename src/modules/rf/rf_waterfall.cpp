@@ -25,7 +25,7 @@ select:
         {"Start Waterfall", [&]() { option = 3; }},
         {"Start Freq.",     [&]() { option = 1; }},
         {"End Freq.",       [&]() { option = 2; }},
-        {"Main Menu",       [&]() { option = 4; }},
+        {"Desktop",       [&]() { option = 4; }},
     };
     idx = loopOptions(options, idx);
 

@@ -189,7 +189,7 @@ void BLENinebot::loop() {
 
         bool returnToMenu = false;
         deviceSelection.push_back({"Scan again", [&]() { returnToMenu = false; }});
-        deviceSelection.push_back({"Main Menu", [&]() { returnToMenu = true; }});
+        deviceSelection.push_back({"Desktop", [&]() { returnToMenu = true; }});
         loopOptions(deviceSelection);
 
         if (returnToMenu) return;

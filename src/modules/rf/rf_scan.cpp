@@ -728,7 +728,7 @@ void RFScan::open_scan_options() {
         if (!captures.empty()) options.emplace_back("Clear List", [&]() { action = RESET; });
 
         options.emplace_back("Close Menu", [&]() { action = CLOSE_MENU; });
-        options.emplace_back("Main Menu", [&]() { action = MAIN_MENU; });
+        options.emplace_back("Desktop", [&]() { action = MAIN_MENU; });
 
         rf_clear_nav_state();
         returnToMenu = false;

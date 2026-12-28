@@ -175,7 +175,7 @@ void startInterpreterTask() {
         return;
     }
 
-    xTaskCreateUniversal(
+    BaseType_t ok = xTaskCreateUniversal(
         interpreterHandler,          // Task function
         "interpreterHandler",        // Task Name
         INTERPRETER_TASK_STACK_SIZE, // Stack size
@@ -184,6 +184,14 @@ void startInterpreterTask() {
         &interpreterTaskHandler,     // Task handle
         ARDUINO_RUNNING_CORE         // run on core the same core as loop task
     );
+    if (ok == pdPASS) return;
+    log_e("Not enough memory for the interpreter task");
+    interpreterTaskHandler = NULL;
+    interpreter_state = -1;
+    free((char *)script);
+    free((char *)scriptDirpath);
+    free((char *)scriptName);
+    script = scriptDirpath = scriptName = NULL;
 }
 
 void run_bjs_script() {
@@ -262,13 +270,15 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
         }
         gfx::clear(0);
         scriptReport = &report;
-        if (!run_bjs_script_headless(fs, path.substr(sd ? 3 : 9).c_str())) {
+        // Room for the task, the script and an engine that is worth having
+        if (music::active() && ESP.getMaxAllocHeap() < 68000) music::stop();
+        if (!run_bjs_script_headless(fs, path.substr(sd ? 3 : 9).c_str()) || !interpreterTaskHandler) {
             scriptReport = nullptr;
             error.text = "not enough memory";
             return true;
         }
         if (music::active()) {
-            bool alone = ESP.getMaxAllocHeap() < 44000;
+            bool alone = false; // these need the radio or the speaker
             for (const char *word : {"wifi", "ble", "audio", "mic", "subghz", "badusb"}) alone |= strstr(script, word) != nullptr;
             if (alone) music::stop();
         }
