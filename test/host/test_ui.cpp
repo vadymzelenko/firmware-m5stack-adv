@@ -3,7 +3,9 @@
 #include "modules/pocket/files.h"
 #include "modules/pocket/fsops.h"
 #include "modules/pocket/phone_screen.h"
+#include "modules/pocket/music.h"
 #include "modules/pocket/player.h"
+#include "modules/pocket/shell.h"
 #include "modules/pocket/text_apps.h"
 #include "modules/pocket/ui.h"
 #include <cstdio>
@@ -199,9 +201,7 @@ static void testPlayer(const std::string &sd) {
     at([] { CHECK(screenOn); });
     wait(14000);
     at([] { CHECK(screenOn); });
-    wait(1500);
-    shotLater("locked.png");
-    wait(2000);
+    wait(4000);
     at([] {
         CHECK(!screenOn);
         fake.plays = 0;
@@ -251,6 +251,9 @@ static void testPlayer(const std::string &sd) {
     at([] { position = fake.status.positionMs; });
     key(Esc);
     run([] { musicPlayer(); }, "player");
+    CHECK(fake.open); // plays on in the background
+    CHECK(fake.status.state == audio::State::Playing);
+    music::stop();
     CHECK(!fake.open);
 
     // Continue where it stopped, in the same mode and with the same volume
@@ -267,8 +270,9 @@ static void testPlayer(const std::string &sd) {
     ch('/');
     wait(3000);
     at([=] { fake.failOn = ""; });
-    key(Esc);
+    ch('x');
     run([] { musicPlayer(); }, "player resume");
+    CHECK(!fake.open);
 
     // A card full of broken files must not hang
     fake.failOn = ".mp3";
@@ -293,8 +297,203 @@ static void testPlayer(const std::string &sd) {
         CHECK_EQ(playing(), std::string("Rock/Song 3.mp3"));
         CHECK(fake.status.state == audio::State::Playing);
     });
-    key(Esc);
+    ch('x');
     run([] { musicPlayer("Rock/Song 3.mp3"); }, "player start with");
+}
+
+// The firmware's main loop in small: runs what the desktop or the switcher asks for
+static void firmware() {
+    std::string id;
+    while (true) {
+        if (!shell::takeTarget(id)) id = shell::desktop();
+        if (shell::leaving()) continue;
+        if (id == shell::WINDOWS) id = shell::windowSwitcher();
+        if (id == "music") musicPlayer();
+        else if (id == "notes") notesApp();
+        else if (id == "files") fileManager();
+        else if (id == "code") codeApp();
+        else if (id == "off") return;
+    }
+}
+
+static void testDesktop(const std::string &sd) {
+    using gfx::Icon;
+    shell::setApps({
+        {"music", "Music", Icon::Music, music::stop},
+        {"files", "Files", Icon::Folder, closeFileManager},
+        {"notes", "Notes", Icon::Note, closeNotes},
+        {"code", "Code", Icon::Code, closeCode},
+        {"phone", "Phone", Icon::Phone},
+        {"wifi", "WiFi", Icon::Wifi},
+        {"ble", "Bluetooth", Icon::Bluetooth},
+        {"rf", "RF", Icon::Antenna},
+        {"fm", "FM", Icon::Radio},
+        {"ir", "IR", Icon::Remote},
+        {"scripts", "Scripts", Icon::Terminal},
+        {"clock", "Clock", Icon::Clock},
+        {"others", "Tools", Icon::Tools},
+        {"wires", "Wires", Icon::Wires},
+        {"settings", "Settings", Icon::Gear},
+        {"off", "Quit", Icon::Chip},
+    });
+    write(sd + "/notes/Plan.txt", "first line\nsecond line");
+    shotLater("desktop.png");
+    key(Down);
+    key(Down);
+    shotLater("desktop-2.png");
+    key(Up);
+    key(Up);
+    key(Enter); // music
+    ch(' ');
+    wait(4000);
+    at([] { CHECK(fake.status.state == audio::State::Playing); });
+    key(Esc); // back to the desktop, the music goes on
+    wait(300);
+    at([] {
+        CHECK(fake.open);
+        CHECK(fake.status.state == audio::State::Playing);
+        CHECK(screenOn);
+    });
+    shotLater("desktop-music.png");
+    static std::string track;
+    at([] { track = fake.path; });
+    wait(200000); // the next track starts without the player on the screen
+    at([] {
+        CHECK(fake.path != track);
+        CHECK(screenOn); // pocket mode belongs to the player
+    });
+    // Notes: leave in the middle of a sentence
+    ch('n');
+    key(Enter);
+    key(Down);
+    key(Enter);
+    at([] { CHECK_EQ(shell::windows()[0].title, std::string("Plan.txt")); });
+    typeText(" and more");
+    ch(',', FN);
+    ch(',', FN);
+    ch(',', FN);
+    ch(',', FN);
+    ch(' ', ALT); // global media keys work inside of the editor
+    at([] { CHECK(fake.status.state == audio::State::Paused); });
+    ch(' ', ALT);
+    ch(';', ALT);
+    ch('/', ALT);
+    at([] {
+        CHECK(fake.status.state == audio::State::Playing);
+        CHECK_EQ(shell::windows().size(), 2u);
+        altHeld = true;
+    });
+    key(Tab, ALT);
+    wait(400); // Alt is still down: the windows are shown
+    shotLater("windows.png");
+    at([sd] {
+        CHECK_EQ(read(sd + "/notes/Plan.txt"), std::string("first line\nsecond line and more")); // saved on the way out
+        altHeld = false;
+    });
+    wait(100); // released: the previous window, the player, comes to the front
+    wait(500);
+    shotLater("player-again.png");
+    key(Tab, ALT); // a quick Alt + Tab
+    wait(200);
+    typeText("X"); // the cursor is where it was
+    ch('c', ALT);  // straight to another app
+    at([sd] { CHECK_EQ(read(sd + "/notes/Plan.txt"), std::string("first line\nsecond line and Xmore")); });
+    // Files with an open document
+    ch('f', ALT);
+    wait(100);
+    typeText("n"); // new folder prompt...
+    key(Tab, ALT); // ...is cancelled by leaving
+    wait(300);
+    at([] { CHECK_EQ(shell::windows().size(), 4u); });
+    key(Esc);
+    wait(100);
+    key(Tab); // windows from the desktop
+    shotLater("windows-4.png");
+    key(Backspace);
+    key(Backspace);
+    key(Backspace);
+    key(Backspace);
+    shotLater("windows-none.png");
+    at([] {
+        CHECK(!fake.open);
+        CHECK(shell::windows().empty());
+    });
+    key(Esc);
+    ch('q');
+    key(Enter);
+    run(firmware, "desktop");
+}
+
+static void testCode(const std::string &sd) {
+    std::string f = sd + "/scripts/t.js";
+    write(f, "");
+    typeText("displ");
+    shotLater("code-complete.png");
+    key(Tab);
+    ch('.');
+    typeText("drawfillr");
+    shotLater("code-member.png");
+    key(Tab); // display.drawFillRect(|)
+    typeText("1, 2, 3, 4, 5");
+    ch('0', SHIFT_KEY); // ")" is there already
+    ch(';');
+    key(Enter);
+    typeText("fo");
+    key(Down);
+    key(Up);
+    key(Enter); // the arrows were used: accepts the snippet
+    typeText("3");
+    ch('s', CTRL);
+    at([f] {
+        CHECK_EQ(read(f), std::string("display.drawFillRect(1, 2, 3, 4, 5);\nfor (var i = 0; i < 3; i++) {\n  \n}"));
+    });
+    key(Down);
+    typeText("conts x = [1, 2;");
+    wait(1200);
+    shotLater("code-error.png");
+    ch('z', CTRL);
+    for (int i = 0; i < 3; i++) ch('z', CTRL);
+    ch('a', CTRL);
+    key(Backspace);
+    typeText("var a = 1;\nif (a) {");
+    key(Enter);
+    typeText("a = b;");
+    ch('s', CTRL);
+    at([f] { CHECK_EQ(read(f), std::string("var a = 1;\nif (a) {\n  a = b;\n}")); });
+    ch('e', CTRL); // jumps to the unknown name
+    shotLater("code-unknown.png");
+    key(Right, SHIFT_KEY);
+    typeText("a");
+    ch('s', CTRL);
+    at([f] { CHECK_EQ(read(f), std::string("var a = 1;\nif (a) {\n  a = a;\n}")); });
+    ch('c', CTRL); // the whole line
+    ch('v', CTRL);
+    ch('s', CTRL);
+    at([f] { CHECK(read(f).find("a = a;\n") != std::string::npos); });
+    at([] {
+        scriptResult.line = 2;
+        scriptResult.column = 5;
+        scriptResult.text = "boom";
+    });
+    ch('r', CTRL);
+    at([f] { CHECK_EQ(ranScript, f); });
+    shotLater("code-run-error.png");
+    ch('h', CTRL);
+    shotLater("code-help.png");
+    key(Esc);
+    key(Esc);
+    run([f] { codeEditor(f); }, "code");
+
+    write(f, "// A small game\nvar x = 20, speed = 1.5;\nfunction step(dt) {\n  x += speed * dt;\n  if (x > display.width()) x = 0;\n"
+             "  display.fill(0);\n  display.drawText(\"go!\", x, 40);\n}\nwhile (!keyboard.getEscPress()) {\n  step(1);\n  delay(20);\n}\n");
+    wait(1200);
+    shotLater("code.png");
+    ch('t', CTRL);
+    ch('t', CTRL);
+    shotLater("code-small.png");
+    ch('t', CTRL);
+    key(Esc);
+    run([f] { codeEditor(f); }, "code look");
 }
 
 static void testPhoneScreen() {
@@ -332,6 +531,8 @@ int main(int, char **argv) {
     testEditorKeys(sd);
     testFilesApp(sd);
     testPlayer(sd);
+    testCode(sd);
+    testDesktop(sd);
     testPhoneScreen();
     printf(failures ? "ui: %d FAILED\n" : "ui: all passed\n", failures);
     return failures != 0;

@@ -135,7 +135,7 @@ int choose(
     for (size_t i = 0; i < items.size(); i++) choices.emplace_back(items[i], [&, i]() { selected = (int)i; });
     rf_clear_nav_state();
     returnToMenu = false;
-    loopOptions(choices, menuType, title.c_str(), initial, false, false, 0, true, menuType == MENU_TYPE_REGULAR);
+    loopOptions(choices, menuType, title.c_str(), initial);
     rf_clear_nav_state();
     returnToMenu = false;
     return selected;

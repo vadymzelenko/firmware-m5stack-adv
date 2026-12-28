@@ -2,7 +2,7 @@
 const http = require('http'), fs = require('fs'), path = require('path');
 const page = f => fs.readFileSync(path.join(__dirname, '../../embedded_resources/web_interface', f));
 module.exports = function start(root, opt = {}) {
-  const state = {freeBytes: 1e9, slow: 0, failUpload: false, screen: Buffer.alloc(0), commands: [], ...opt};
+  const state = {freeBytes: 1e9, slow: 0, failUpload: false, screen: Buffer.alloc(0), commands: [], set: [], settings: require('./settings.json').items, ...opt};
   const real = p => path.join(root, p);
   const unique = p => {
     const e = path.extname(p), b = p.slice(0, p.length - e.length);
@@ -46,6 +46,15 @@ module.exports = function start(root, opt = {}) {
       return send(200, 'ok');
     }
     if (u.pathname == '/api/job' || u.pathname == '/api/login') return send(200, 'ok');
+    if (u.pathname == '/api/settings' && q.method == 'GET') return send(200, JSON.stringify({items: state.settings}));
+    if (u.pathname == '/api/settings') return body(b => {
+      const f = new URLSearchParams(b.toString()), k = f.get('k'), v = f.get('v'), i = state.settings.find(i => i.k == k);
+      state.set.push([k, v]);
+      if (i?.t == 'secret' && v.length < i.min) return send(400, 'The password needs at least 8 characters');
+      if (i && 'v' in i) i.v = typeof i.v == 'number' ? +v : typeof i.v == 'boolean' ? v == '1' : v;
+      if (i?.t == 'forget') i.n = i.n.filter(n => n != v);
+      send(200, 'ok');
+    });
     if (u.pathname == '/getscreen') return send(200, state.screen);
     if (u.pathname == '/cm') return body(b => { state.commands.push(new URLSearchParams(b.toString()).get('cmnd')); send(200, 'command queued'); });
     send(404, 'Not found');

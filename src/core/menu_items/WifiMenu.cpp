@@ -160,31 +160,3 @@ void WifiMenu::configMenu() {
     wifiOptions.push_back({"Back", [this]() { optionsMenu(); }});
     loopOptions(wifiOptions, MENU_TYPE_SUBMENU, "WiFi Config");
 }
-
-void WifiMenu::drawIcon(float scale) {
-    clearIconArea();
-    int deltaY = scale * 20;
-    int radius = scale * 6;
-
-    tft.fillCircle(iconCenterX, iconCenterY + deltaY, radius, bruceConfig.priColor);
-    tft.drawArc(
-        iconCenterX,
-        iconCenterY + deltaY,
-        deltaY + radius,
-        deltaY,
-        130,
-        230,
-        bruceConfig.priColor,
-        bruceConfig.bgColor
-    );
-    tft.drawArc(
-        iconCenterX,
-        iconCenterY + deltaY,
-        2 * deltaY + radius,
-        2 * deltaY,
-        130,
-        230,
-        bruceConfig.priColor,
-        bruceConfig.bgColor
-    );
-}

@@ -364,6 +364,8 @@ void InputHandler(void) {
                 if (row >= 4 || col >= 14) continue;
                 if (wakeUpScreen()) continue;
 
+                if (pressed && alt && kbd::globalKey(row, col)) continue;
+
                 AnyKeyPress = true;
                 keyEventHandled = true;
 
@@ -425,6 +427,7 @@ void InputHandler(void) {
                     ctrl = pressed;
                 } else if (keyVal == KEY_LEFT_ALT) {
                     alt = pressed;
+                    kbd::setAlt(pressed);
                 } else if (keyVal == KEY_OPT) {
                     gui = pressed;
                 }
@@ -533,7 +536,15 @@ void InputHandler(void) {
         EscPress = esc;
         tm = now;
     } else {
+        static bool altUsed = false; // one action for one press
         Keyboard.update();
+        const bool altHeld = Keyboard.isPressed() && Keyboard.keysState().alt;
+        kbd::setAlt(altHeld);
+        if (altHeld && Keyboard.keyList().size() > 1) {
+            for (auto &p : Keyboard.keyList())
+                if (!altUsed && kbd::globalKey(p.y, p.x)) altUsed = true;
+            if (altUsed) return;
+        } else altUsed = false;
         if (Keyboard.isPressed()) {
             tm = millis();
             if (!wakeUpScreen()) AnyKeyPress = true;

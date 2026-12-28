@@ -2,6 +2,7 @@
 #include "fsops.h"
 #include "logic/utf8.h"
 #include "player.h"
+#include "shell.h"
 #include "text_apps.h"
 #include "ui.h"
 
@@ -16,6 +17,13 @@ struct Clipboard {
     bool cut = false;
 };
 Clipboard clip; // survives leaving the file manager
+
+struct Session {
+    bool open = false;
+    std::string root, dir, selected;
+    Doc doc;
+};
+Session session;
 
 fsops::Progress progressBox(const char *title, uint64_t total) {
     ui::progressReset();
@@ -90,6 +98,7 @@ private:
     bool atRoot() const { return _dir == _root; }
     void up();
     void open();
+    void document(const std::string &path, Closed (*app)(const std::string &, Doc *));
     void actions();
     void paste();
     void info();
@@ -107,7 +116,8 @@ private:
                        else row.icon = fsops::isAudio(row.text) ? 'm' : fsops::isText(row.text) ? 't' : 'f';
                        row.marked = !clip.path.empty() && path(i) == clip.path;
                    }};
-    bool _quit = false;
+    bool _quit = false;  // closed by the user
+    bool _left = false;  // another app comes to the front
 };
 
 void Manager::load(const std::string &select) {
@@ -128,6 +138,7 @@ void Manager::load(const std::string &select) {
 
 void Manager::draw() {
     Colors c = colors();
+    shell::opened("files", atRoot() ? (_root == INTERNAL_ROOT ? "Internal" : "SD card") : fsops::baseName(_dir));
     std::string shown = _dir.substr(_root.size());
     shown = (_root == INTERNAL_ROOT ? "Internal" : "SD") + (shown.empty() ? "" : ":" + shown);
     size_t n = utf8::length(shown.c_str());
@@ -153,6 +164,18 @@ void Manager::up() {
     load(from);
 }
 
+void Manager::document(const std::string &p, Closed (*app)(const std::string &, Doc *)) {
+    _items.clear(); // the player and the viewers need the memory more
+    shell::opened("files", fsops::baseName(p));
+    if (app(p, &session.doc) == Closed::Left) {
+        _left = true;
+        session.selected = fsops::baseName(p);
+        return;
+    }
+    clear(colors().bg);
+    load(fsops::baseName(p));
+}
+
 void Manager::open() {
     std::string p = path(_view.selected), name = _items.name(_view.selected);
     if (_items.isDir(_view.selected)) {
@@ -162,9 +185,11 @@ void Manager::open() {
         return;
     }
     std::string music = std::string(plat::SD_ROOT) + "/music/";
-    _items.clear(); // the player and the viewers need the memory more
+    std::string ext = fsops::extension(name);
+    if (ext == "js") return document(p, codeEditor);
+    if (fsops::isText(p)) return document(p, textViewer);
+    _items.clear();
     if (fsops::isAudio(p) && p.compare(0, music.size(), music) == 0) musicPlayer(p.substr(music.size()));
-    else if (fsops::isText(p)) textViewer(p);
     else bruceFileActions(p);
     clear(colors().bg);
     load(name);
@@ -220,9 +245,9 @@ void Manager::newFolder() {
 
 void Manager::newText() {
     std::string p = askName("New text file", _dir, "", ".txt");
-    if (!p.empty()) textEditor(p);
+    if (!p.empty()) return document(p, textEditor);
     clear(colors().bg);
-    load(fsops::baseName(p));
+    load();
 }
 
 void Manager::remove() {
@@ -269,11 +294,7 @@ void Manager::actions() {
     std::string p = any ? path(_view.selected) : "";
     switch (ids[pick]) {
         case Open: open(); break;
-        case Edit:
-            textEditor(p);
-            clear(colors().bg);
-            load(fsops::baseName(p));
-            break;
+        case Edit: document(p, textEditor); break;
         case With:
             _items.clear();
             bruceFileActions(p);
@@ -296,10 +317,21 @@ void Manager::actions() {
 }
 
 void Manager::run() {
-    _root = _dir = plat::sdReady() ? plat::SD_ROOT : INTERNAL_ROOT;
+    bool sd = plat::sdReady();
+    if (session.open && (sd || session.root == INTERNAL_ROOT) && fsops::isDir(session.dir)) {
+        _root = session.root;
+        _dir = session.dir;
+    } else {
+        session = Session();
+        _root = _dir = sd ? plat::SD_ROOT : INTERNAL_ROOT;
+    }
+    session.open = true;
     clear(colors().bg);
-    load();
-    while (!_quit) {
+    Doc doc = session.doc;
+    if (!doc.path.empty() && fsops::exists(doc.path))
+        document(doc.path, doc.viewer ? textViewer : fsops::extension(doc.path) == "js" ? codeEditor : textEditor);
+    else load(session.selected);
+    while (!_quit && !_left) {
         kbd::Event ev;
         if (!kbd::read(ev, 100)) {
             if (_items.size()) _view.animate();
@@ -309,6 +341,10 @@ void Manager::run() {
         if (ev.has(kbd::REPEAT)) continue;
         bool any = _items.size() > 0;
         switch (ev.code) {
+            case kbd::Leave:
+                session.selected = any ? _items.name(_view.selected) : "";
+                _left = true;
+                break;
             case kbd::Enter:
                 if (any) open();
                 break;
@@ -331,17 +367,23 @@ void Manager::run() {
                     load();
                 } else if (ev.base == 'e' && !_items.isDir(_view.selected)) {
                     std::string p = path(_view.selected);
-                    if (fsops::isText(p)) textEditor(p);
-                    clear(colors().bg);
-                    load(fsops::baseName(p));
+                    if (fsops::isText(p)) document(p, textEditor);
                 }
                 break;
             default: break;
         }
     }
+    session.root = _root;
+    session.dir = _dir;
+    if (_quit) closeFileManager();
 }
 
 } // namespace
+
+void closeFileManager() {
+    session = Session();
+    shell::closed("files");
+}
 
 void fileManager() {
     kbd::Capture capture;
@@ -349,52 +391,91 @@ void fileManager() {
     m->run();
 }
 
-// ---------------------------------------------------------------- notes
+// ---------------------------------------------------------------- notes and code
 
-std::string notesFolder() {
-    std::string dir = std::string(plat::sdReady() ? plat::SD_ROOT : INTERNAL_ROOT) + "/notes";
-    fsops::makeDirs(dir);
-    return dir;
+namespace {
+
+std::string dataRoot() { return plat::sdReady() ? plat::SD_ROOT : INTERNAL_ROOT; }
+
+const char *const NEW_SCRIPT = R"(// Ctrl+R runs the script, Esc stops it
+display.fill(BRUCE_BGCOLOR);
+display.setTextColor(BRUCE_PRICOLOR);
+display.setTextSize(2);
+display.drawText("Hello!", 20, 50);
+
+while (!keyboard.getEscPress()) {
+  delay(20);
 }
+)";
 
-void notesApp() {
+// A folder of documents with an editor on top. One object for each app, it lives as long as the device
+// is on and remembers the open document.
+struct DocApp {
+    const char *id, *title, *newLabel, *newName, *ext;
+    bool code;
+    std::string (*folder)();
+    std::string selected = "";
+    Doc doc = {};
+
+    void run();
+    void close() {
+        doc = Doc();
+        selected.clear();
+        shell::closed(id);
+    }
+    bool edit(const std::string &path) { // false when another app comes to the front
+        selected = fsops::baseName(path);
+        shell::opened(id, selected);
+        return (code ? codeEditor : textEditor)(path, &doc) == Closed::Done;
+    }
+};
+
+void DocApp::run() {
     kbd::Capture capture;
-    const std::string dir = notesFolder();
+    if (!doc.path.empty()) {
+        if (fsops::exists(doc.path)) {
+            if (!edit(std::string(doc.path))) return;
+        } else doc = Doc();
+    }
+    const std::string dir = folder();
     fsops::Listing items;
     ui::List view(1, [&](size_t i, ui::Row &row) {
         if (i == 0) {
-            row.text = "New note";
+            row.text = newLabel;
             row.icon = '+';
             return;
         }
         std::string n = items.name(i - 1);
-        row.icon = 't';
-        row.text = fsops::extension(n) == "txt" ? n.substr(0, n.size() - 4) : n;
+        row.icon = code ? 'c' : 't';
+        row.text = fsops::extension(n) == ext ? n.substr(0, n.size() - strlen(ext) - 1) : n;
     });
     auto load = [&](const std::string &select) {
-        items.load(dir, [](const std::string &n, bool isDir) {
+        items.load(dir, [this](const std::string &n, bool isDir) {
             std::string e = fsops::extension(n);
-            return !isDir && n[0] != '.' && (e == "txt" || e == "md");
+            return !isDir && n[0] != '.' && (e == ext || (code ? e == "bjs" : e == "md"));
         });
         view.setCount(items.size() + 1);
         int i = select.empty() ? -1 : items.find(select);
         if (i >= 0) view.selected = i + 1;
         clear(colors().bg);
-        ui::header("Notes", std::to_string(items.size()));
+        ui::header(title, std::to_string(items.size()));
         view.draw();
-        ui::footer("Enter=open  N=new  R=rename  D=delete");
+        ui::footer(code ? "Enter=edit  R=run  N=new  M=name  D=del" : "Enter=open  N=new  R=rename  D=delete");
+        shell::opened(id, std::to_string(items.size()) + (code ? " scripts" : " notes"));
     };
     auto create = [&]() {
         std::string name;
         for (int i = 1; i < 1000; i++) {
-            name = "Note " + std::to_string(i);
-            if (!fsops::exists(fsops::join(dir, name + ".txt"))) break;
+            name = std::string(newName) + " " + std::to_string(i);
+            if (!fsops::exists(fsops::join(dir, name + "." + ext))) break;
         }
-        std::string p = askName("Note name", dir, name, ".txt");
-        if (!p.empty()) textEditor(p);
+        std::string p = askName(code ? "Script name" : "Note name", dir, name, std::string(".") + ext);
+        if (!p.empty() && code) fsops::writeAll(p, NEW_SCRIPT, strlen(NEW_SCRIPT));
+        if (!p.empty() && !edit(p)) return false;
         load(fsops::baseName(p));
+        return true;
     };
-    load("");
+    load(selected);
     while (true) {
         kbd::Event ev;
         if (!kbd::read(ev, 100)) {
@@ -404,22 +485,32 @@ void notesApp() {
         if (view.handle(ev) || ev.has(kbd::REPEAT)) continue;
         std::string name = view.selected ? items.name(view.selected - 1) : "", p = fsops::join(dir, name);
         switch (ev.code) {
+            case kbd::Leave: selected = name; return;
             case kbd::Esc:
-            case kbd::Backspace: return;
+            case kbd::Backspace: close(); return;
             case kbd::Enter:
-                if (name.empty()) create();
-                else {
-                    textEditor(p);
+                if (name.empty()) {
+                    if (!create()) return;
+                } else {
+                    if (!edit(p)) return;
                     load(name);
                 }
                 break;
             case kbd::Char:
-                if (ev.base == 'n') create();
-                else if (name.empty()) break;
-                else if (ev.base == 'v') {
-                    textViewer(p);
+                if (ev.base == 'n') {
+                    if (!create()) return;
+                } else if (name.empty()) break;
+                else if (code && ev.base == 'r') {
+                    plat::ScriptError e;
+                    if (plat::runScript(p, e)) ui::message((e.line ? "Line " + std::to_string(e.line) + ": " : "") + e.text);
                     load(name);
-                } else if (ev.base == 'r') {
+                } else if (!code && ev.base == 'v') {
+                    if (textViewer(p) == Closed::Left) {
+                        selected = name;
+                        return;
+                    }
+                    load(name);
+                } else if (ev.base == (code ? 'm' : 'r')) {
                     rename(p);
                     load("");
                 } else if (ev.base == 'd') {
@@ -431,3 +522,25 @@ void notesApp() {
         }
     }
 }
+
+std::string scriptsFolder() {
+    for (const char *name : {"/scripts", "/BruceScripts", "/BruceJS"}) // where Bruce looks for them
+        if (fsops::isDir(dataRoot() + name)) return dataRoot() + name;
+    fsops::makeDirs(dataRoot() + "/scripts");
+    return dataRoot() + "/scripts";
+}
+
+DocApp notes{"notes", "Notes", "New note", "Note", "txt", false, notesFolder};
+DocApp scripts{"code", "Code", "New script", "script", "js", true, scriptsFolder};
+
+} // namespace
+
+std::string notesFolder() {
+    std::string dir = dataRoot() + "/notes";
+    fsops::makeDirs(dir);
+    return dir;
+}
+void notesApp() { notes.run(); }
+void closeNotes() { notes.close(); }
+void codeApp() { scripts.run(); }
+void closeCode() { scripts.close(); }

@@ -23,6 +23,8 @@
 #include "modules/pocket/logic/utf8.h"
 #include "modules/pocket/phone_screen.h"
 #include "modules/pocket/plat.h"
+#include "modules/pocket/settings_api.h"
+#include "modules/pocket/shell.h"
 #include "modules/pocket/ui.h"
 #include "modules/pocket/web_server.h"
 #include "webFiles.h"
@@ -537,6 +539,15 @@ void configureServer() {
         bruceConfig.setWebUICreds(user->value(), pwd->value());
         r->send(200, "text/plain", "ok");
     }));
+    server->on("/api/settings", HTTP_GET, guarded([](AsyncWebServerRequest *r) {
+        r->send(200, "application/json", settings::json().c_str());
+    }));
+    server->on("/api/settings", HTTP_POST, guarded([](AsyncWebServerRequest *r) {
+        const AsyncWebParameter *k = r->getParam("k", true), *v = r->getParam("v", true);
+        std::string error;
+        if (k && v && settings::apply(k->value().c_str(), v->value().c_str(), error)) r->send(200, "text/plain", "ok");
+        else fail(r, 400, error.empty() ? "Bad request" : error.c_str());
+    }));
     server->on("/getscreen", HTTP_GET, guarded(sendScreen));
     server->on("/cm", HTTP_POST, guarded(command));
     server->on("/reboot", HTTP_POST, guarded([](AsyncWebServerRequest *r) {
@@ -565,6 +576,7 @@ PhoneInfo phoneInfo() {
 bool phoneScreen() {
     kbd::Capture capture;
     PhoneInfo info = phoneInfo();
+    shell::opened("phone", info.ip.c_str());
     info.showWifiQr = info.clients == 0;
     gfx::clear(gfx::colors().bg);
     drawPhoneScreen(info);
@@ -575,6 +587,8 @@ bool phoneScreen() {
             if (ev.code == kbd::Tab || ev.code == kbd::Left || ev.code == kbd::Right) {
                 info.showWifiQr = !info.showWifiQr;
                 drawPhoneScreen(info);
+            } else if (ev.code == kbd::Leave) {
+                return false; // goes on in the background
             } else if (ev.code == kbd::Esc || ev.code == kbd::Backspace) {
                 int pick = ui::menu("Phone", {"Stop", "Keep in background", "Back"});
                 if (pick == 0 || pick == 1) return pick == 0;
@@ -590,6 +604,10 @@ bool phoneScreen() {
         bool changed = now.clients != info.clients || now.ip != info.ip;
         info = now;
         unsigned n = web::activity().changes;
+        if (settings::takeLookChanged()) {
+            gfx::clear(gfx::colors().bg);
+            changed = true;
+        }
         if (changed) drawPhoneScreen(info);
         else if (n != seen) drawPhoneActivity(info);
         seen = n;
@@ -612,6 +630,7 @@ void stopWebUi() {
     vTaskDelay(pdMS_TO_TICKS(50)); // lets the network task close its connections
     delete server;
     server = nullptr;
+    shell::closed("phone");
     if (mdnsRunning) MDNS.end();
     mdnsRunning = false;
 }
@@ -628,23 +647,20 @@ void cleanlyStopWebUiForWiFiFeature() {
     }
 }
 
+void closePhone() {
+    if (!server) return;
+    stopWebUi();
+    if (!keepWifi) wifiDisconnect();
+}
+
 void loopOptionsWebUi() {
     int pick;
+    if (server) return startWebUi(apMode);
     {
         kbd::Capture capture;
         gfx::clear(gfx::colors().bg);
         ui::header("Phone");
-        if (server) {
-            pick = ui::menu("WebUI is running", {"Show QR code", "Stop"});
-            if (pick == 1) {
-                stopWebUi();
-                if (!keepWifi) wifiDisconnect();
-                return;
-            }
-            if (pick == 0) pick = apMode;
-        } else {
-            pick = ui::menu("Connect the phone via", {"Wi-Fi network (router)", "Hotspot of this device"});
-        }
+        pick = ui::menu("Connect the phone via", {"Wi-Fi network (router)", "Hotspot of this device"});
     }
     if (pick >= 0) startWebUi(pick == 1);
 }

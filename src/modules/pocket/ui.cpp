@@ -1,5 +1,6 @@
 #include "ui.h"
 #include "logic/utf8.h"
+#include "music.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -76,13 +77,16 @@ std::string typed(const kbd::Event &ev) {
 void header(const std::string &title, const std::string &right) {
     Colors c = colors();
     int rw = (int)utf8::length(right.c_str()) * 6;
-    int cells = (W - 8 - (rw ? rw + 6 : 0)) / 9;
+    // A note in the corner while music plays in the background
+    bool note = title != "Music" && music::active() && music::now().audio.state == audio::State::Playing;
+    int cells = (W - 8 - (rw ? rw + 6 : 0) - (note ? 14 : 0)) / 9;
     fill(0, 0, W, 2, c.panel);
     fill(0, 14, W, HEADER_H - 14, c.panel);
     fill(0, 2, 4, 12, c.panel);
     text(4, 2, ellipsis(title, cells).c_str(), cells, M, c.text, c.panel);
     int x = 4 + cells * 9;
     fill(x, 2, W - x, 12, c.panel);
+    if (note) icon(W - rw - 18 - (rw ? 4 : 0), 2, 12, Icon::Music, c.accent, c.panel);
     if (rw) label(W - rw - 4, 4, right.c_str(), S, c.accent, c.panel);
     fill(0, HEADER_H, W, 1, c.accent);
 }
@@ -97,33 +101,18 @@ void footer(const char *hints) {
 
 void clearBody() { fill(0, BODY_Y, W, H - BODY_Y - FOOTER_H, colors().bg); }
 
-static void drawIcon(int x, int y, char icon, uint16_t fg, uint16_t bg) {
-    switch (icon) {
-        case 'd':
-            fill(x, y + 1, 4, 2, fg);
-            fill(x, y + 3, 10, 7, fg);
-            break;
-        case 'f':
-        case 't':
-            frame(x + 1, y, 8, 11, fg);
-            if (icon == 't')
-                for (int i = 0; i < 3; i++) fill(x + 3, y + 3 + i * 2, 4, 1, fg);
-            break;
-        case 'm':
-            fill(x + 3, y, 1, 9, fg);
-            fill(x + 8, y, 1, 8, fg);
-            fill(x + 3, y, 6, 2, fg);
-            fill(x + 1, y + 8, 3, 2, fg);
-            fill(x + 6, y + 7, 3, 2, fg);
-            break;
-        case '>': triangle(x + 1, y, x + 1, y + 10, x + 9, y + 5, fg); break;
-        case '+':
-            fill(x + 1, y + 4, 9, 2, fg);
-            fill(x + 4, y + 1, 2, 9, fg);
-            break;
-        default: break;
+static Icon iconOf(char c) {
+    switch (c) {
+        case 'd': return Icon::Folder;
+        case 'f': return Icon::File;
+        case 't': return Icon::Text;
+        case 'm': return Icon::Music;
+        case 'c': return Icon::Code;
+        case '>': return Icon::Play;
+        case '+': return Icon::Plus;
+        case '*': return Icon::Check;
+        default: return Icon::None;
     }
-    (void)bg;
 }
 
 // ---------------------------------------------------------------- list
@@ -137,7 +126,7 @@ void List::setCount(size_t count) {
 bool List::handle(const kbd::Event &ev) {
     if (!_count) return false;
     size_t before = selected;
-    bool page = ev.has(kbd::CTRL | kbd::ALT);
+    bool page = ev.has(kbd::CTRL);
     switch (ev.nav()) {
         case kbd::Up:
             if (page) selected = 0;
@@ -167,18 +156,19 @@ void List::drawRow(int line, bool sel) {
     }
     Row row;
     _provider(index, row);
-    uint16_t bg = sel ? c.accent : c.bg;
-    uint16_t fg = sel ? c.onAccent : row.marked ? c.accent : row.icon == '+' ? c.dim : c.text;
-    int x = 3;
-    fill(0, y, W - 4, 2, bg);
-    fill(0, y + ROW_H - 1, W - 4, 1, bg);
+    uint16_t bg = sel ? c.soft : c.bg;
+    uint16_t fg = row.dim ? c.line : row.marked ? c.accent : row.icon == '+' && !sel ? c.dim : c.text;
+    int x = 6;
+    if (_shift < 2) { // while the name scrolls only the text changes
+        if (sel) box(0, y, W - 5, ROW_H, 5, bg, c.accent, c.bg);
+        else fill(0, y, W - 4, ROW_H, bg);
+    }
     if (row.icon) {
-        fill(0, y + 2, x + 13, 12, bg);
-        drawIcon(x, y + 2, row.icon, sel ? c.onAccent : c.accent, bg);
-        x += 13;
-    } else fill(0, y + 2, x, 12, bg);
+        if (_shift < 2) icon(x - 1, y + 1, 13, iconOf(row.icon), c.accent, bg);
+        x += 15;
+    }
     int rightW = (int)utf8::length(row.right.c_str()) * 6;
-    int cells = (W - 6 - x - (rightW ? rightW + 4 : 0)) / 9;
+    int cells = (W - 10 - x - (rightW ? rightW + 4 : 0)) / 9;
     std::string s = row.text;
     size_t len = utf8::length(s.c_str());
     if (len > (size_t)cells) {
@@ -188,9 +178,7 @@ void List::drawRow(int line, bool sel) {
         } else s = ellipsis(s, cells);
     }
     text(x, y + 2, s.c_str(), cells, M, fg, bg);
-    int end = x + cells * 9;
-    fill(end, y + 2, W - 4 - end, 12, bg);
-    if (rightW) label(W - 7 - rightW, y + 4, row.right.c_str(), S, sel ? c.onAccent : c.dim, bg);
+    if (rightW) label(W - 10 - rightW, y + 4, row.right.c_str(), S, sel ? c.text : c.dim, bg);
 }
 
 void List::draw(bool all) {
@@ -226,8 +214,8 @@ void List::animate() {
     _lastStep = now;
     Row row;
     _provider(selected, row);
-    int x = row.icon ? 16 : 3, rightW = (int)utf8::length(row.right.c_str()) * 6;
-    int cells = (W - 6 - x - (rightW ? rightW + 4 : 0)) / 9;
+    int x = row.icon ? 21 : 6, rightW = (int)utf8::length(row.right.c_str()) * 6;
+    int cells = (W - 10 - x - (rightW ? rightW + 4 : 0)) / 9;
     int extra = (int)utf8::length(row.text.c_str()) - cells;
     if (extra <= 0) return;
     if (++_shift > extra + 4) { // rest a moment at the end, then start over
@@ -249,24 +237,22 @@ kbd::Event waitKey() {
             break;
         }
     }
+    if (ev.code == kbd::Leave) ev.code = kbd::Esc; // the app behind the dialog sees it next
     return ev;
 }
 
-static void box(int x, int y, int w, int h) {
+static void window(int x, int y, int w, int h) {
     Colors c = colors();
-    fill(x, y, w, h, c.bg);
-    frame(x, y, w, h, c.accent);
-    frame(x + 1, y + 1, w - 2, h - 2, c.panel);
+    box(x, y, w, h, 7, c.bg, c.accent, c.bg);
 }
 
 int menu(const std::string &title, const std::vector<std::string> &items, int selected) {
     Colors c = colors();
     const int rows = std::min<int>(items.size(), 7);
-    const int w = 190, h = 17 + rows * 15 + 3, x = (W - w) / 2, y = (H - h) / 2;
-    const int cells = (w - 12) / 9;
-    box(x, y, w, h);
-    fill(x + 2, y + 2, w - 4, 14, c.panel);
-    text(x + 6, y + 3, ellipsis(title, cells).c_str(), cells, M, c.accent, c.panel);
+    const int w = 194, h = 19 + rows * 15 + 4, x = (W - w) / 2, y = (H - h) / 2;
+    const int cells = (w - 24) / 9;
+    window(x, y, w, h);
+    text(x + 8, y + 4, ellipsis(title, cells).c_str(), cells, M, c.accent, c.bg);
     int top = 0;
     if (selected < 0 || selected >= (int)items.size()) selected = 0;
     while (true) {
@@ -274,15 +260,13 @@ int menu(const std::string &title, const std::vector<std::string> &items, int se
         if (selected >= top + rows) top = selected - rows + 1;
         for (int i = 0; i < rows; i++) {
             bool sel = top + i == selected;
-            uint16_t bg = sel ? c.accent : c.bg;
-            int ry = y + 17 + i * 15;
-            fill(x + 2, ry, w - 4, 2, bg);
-            fill(x + 2, ry + 14, w - 4, 1, bg);
-            fill(x + 2, ry + 2, 4, 12, bg);
-            text(x + 6, ry + 2, items[top + i].c_str(), cells, M, sel ? c.onAccent : c.text, bg);
-            fill(x + 6 + cells * 9, ry + 2, w - 8 - cells * 9, 12, bg);
-            if (i == 0 && top > 0) label(x + w - 9, ry + 3, "^", S, c.dim, bg);
-            if (i == rows - 1 && top + rows < (int)items.size()) label(x + w - 9, ry + 3, "v", S, c.dim, bg);
+            uint16_t bg = sel ? c.soft : c.bg;
+            int ry = y + 19 + i * 15;
+            if (sel) box(x + 4, ry, w - 8, 15, 5, bg, c.accent, c.bg);
+            else fill(x + 4, ry, w - 8, 15, bg);
+            text(x + 10, ry + 2, items[top + i].c_str(), cells, M, c.text, bg);
+            if (i == 0 && top > 0) label(x + w - 14, ry + 3, "^", S, c.dim, bg);
+            if (i == rows - 1 && top + rows < (int)items.size()) label(x + w - 14, ry + 3, "v", S, c.dim, bg);
         }
         kbd::Event ev = waitKey();
         switch (ev.nav()) {
@@ -302,7 +286,7 @@ int menu(const std::string &title, const std::vector<std::string> &items, int se
 bool confirm(const std::string &question, const std::string &detail, const char *yes) {
     Colors c = colors();
     const int w = 216, x = (W - w) / 2, h = 96, y = (H - h) / 2;
-    box(x, y, w, h);
+    window(x, y, w, h);
     int ty = y + 7;
     for (auto &l : wrap(question, 22, 2)) {
         label(x + 8, ty, l.c_str(), M, c.text, c.bg);
@@ -320,9 +304,9 @@ bool confirm(const std::string &question, const std::string &detail, const char 
         for (int i = 0; i < 2; i++) {
             bool on = (i == 1) == sel;
             int bx = x + 8 + i * (bw + 12);
-            uint16_t bg = on ? (i ? 0xE8E4 : c.accent) : c.panel;
-            uint16_t fg = on ? (i ? 0xFFFF : c.onAccent) : c.text;
-            fill(bx, by, bw, 18, bg);
+            uint16_t edge = on ? (i ? c.bad : c.accent) : c.line;
+            uint16_t bg = on ? blend(c.bg, edge, 60) : c.bg, fg = on ? c.text : c.dim;
+            box(bx, by, bw, 18, 6, bg, edge, c.bg);
             label(bx + (bw - width(names[i], M)) / 2, by + 3, names[i], M, fg, bg);
         }
         kbd::Event ev = waitKey();
@@ -345,7 +329,8 @@ bool confirm(const std::string &question, const std::string &detail, const char 
     }
 }
 
-bool prompt(const std::string &title, std::string &value, size_t maxBytes) {
+bool prompt(const std::string &title, std::string &value, size_t maxBytes, const Input &rules) {
+    bool hidden = rules.mask;
     Colors c = colors();
     const int w = 228, x = (W - w) / 2, h = 62, y = (H - h) / 2, cells = 23;
     std::string v = value;
@@ -353,15 +338,17 @@ bool prompt(const std::string &title, std::string &value, size_t maxBytes) {
     // Editing a file name starts in front of the extension.
     size_t dot = v.rfind('.');
     if (dot != std::string::npos && dot > 0 && v.size() - dot <= 5) cur = dot;
-    box(x, y, w, h);
+    window(x, y, w, h);
     label(x + 8, y + 6, ellipsis(title, 22).c_str(), M, c.accent, c.bg);
-    label(x + 8, y + h - 12, "Enter=OK  Esc=Cancel  Opt=EN/RU", S, c.dim, c.bg);
+    label(x + 8, y + h - 12, rules.mask ? "Enter=OK  Esc=Cancel  Tab=show" : rules.allowed ? "Enter=OK  Esc=Cancel" : "Enter=OK  Esc=Cancel  Opt=EN/RU", S, c.dim, c.bg);
     while (true) {
         size_t col = utf8::length(v.data(), cur);
         size_t from = col >= (size_t)cells ? col - cells + 1 : 0;
         size_t off = utf8::offsetOf(v.data(), v.size(), from);
-        textMarked(x + 10, y + 26, v.c_str() + off, cells, M, c.text, c.panel, col - from, col - from + 1);
-        label(x + w - 18, y + 8, cyrillic ? "RU" : "EN", S, c.accent, c.bg);
+        std::string shown = v.substr(off);
+        if (hidden) shown.assign(utf8::length(shown.data(), shown.size()), '*');
+        textMarked(x + 10, y + 26, shown.c_str(), cells, M, c.text, c.panel, col - from, col - from + 1);
+        if (!rules.allowed) label(x + w - 18, y + 8, cyrillic ? "RU" : "EN", S, c.accent, c.bg);
         kbd::Event ev = waitKey();
         auto back = [&] {
             size_t p = cur;
@@ -378,7 +365,8 @@ bool prompt(const std::string &title, std::string &value, size_t maxBytes) {
                 value = v;
                 return true;
             case kbd::Esc: return false;
-            case kbd::Opt: cyrillic = !cyrillic; break;
+            case kbd::Opt: cyrillic = !cyrillic && !rules.allowed; break;
+            case kbd::Tab: hidden = rules.mask && !hidden; break;
             case kbd::Left: cur = back(); break;
             case kbd::Right: cur = forward(); break;
             case kbd::Up: cur = 0; break;
@@ -394,7 +382,7 @@ bool prompt(const std::string &title, std::string &value, size_t maxBytes) {
             }
             case kbd::Char: {
                 std::string t = typed(ev);
-                if (!t.empty() && v.size() + t.size() <= maxBytes) {
+                if (!t.empty() && v.size() + t.size() <= maxBytes && (!rules.allowed || strchr(rules.allowed, t[0]))) {
                     v.insert(cur, t);
                     cur += t.size();
                 }
@@ -409,7 +397,7 @@ void message(const std::string &txt, uint32_t timeoutMs) {
     Colors c = colors();
     auto lines = wrap(txt, 22, 5);
     int h = 16 + (int)lines.size() * 14, w = 216, x = (W - w) / 2, y = (H - h) / 2;
-    box(x, y, w, h);
+    window(x, y, w, h);
     for (size_t i = 0; i < lines.size(); i++) centered(y + 9 + i * 14, lines[i].c_str(), M, c.text, c.bg);
     kbd::flush();
     kbd::Event ev;
@@ -434,7 +422,7 @@ bool progress(const std::string &title, const std::string &detail, int percent) 
     Colors c = colors();
     const int w = 216, h = 66, x = (W - w) / 2, y = (H - h) / 2;
     if (!progressShown) {
-        box(x, y, w, h);
+        window(x, y, w, h);
         label(x + 8, y + h - 12, "Esc = stop", S, c.dim, c.bg);
         progressShown = true;
     }

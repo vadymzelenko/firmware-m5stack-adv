@@ -72,6 +72,23 @@ canvas{display:block;width:100%;border-radius:12px;background:#000}
 .card input{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
 .card .pair{margin-top:10px}
 .card.pair{display:flex}
+.set{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;min-height:52px;padding:9px 0;border-top:1px solid var(--line)}
+.card h2+.set{border:0}
+.set>span:first-child{flex:1;min-width:0}
+.set small{display:block;color:var(--dim);font-size:13px}
+.set output{color:var(--dim);font-variant-numeric:tabular-nums}
+.set input[type=range]{flex:1 0 100%;height:28px;margin:0;padding:0;border:0;background:none;accent-color:var(--accent)}
+.set input[type=color]{width:56px;height:36px;padding:3px}
+.set select{max-width:62%;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:inherit;font:inherit}
+.set input[type=text],.set input[type=password]{flex:1 0 100%}
+.switch{appearance:none;width:48px!important;height:28px;margin:0;padding:0!important;border:0!important;border-radius:14px!important;background:var(--line)!important;position:relative;transition:background .15s;flex:none}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .15s}
+.switch:checked{background:var(--accent)!important}
+.switch:checked::after{left:23px}
+.styles{flex:1 0 100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.styles button{height:58px;padding:7px 9px;border:2px solid var(--line);border-radius:12px;text-align:left;font-size:12px;line-height:1.2;display:flex;flex-direction:column;justify-content:space-between}
+.styles button[aria-pressed=true]{border-color:var(--accent);outline:2px solid var(--accent)}
+.styles i{display:block;width:26px;height:8px;border-radius:4px;background:currentColor}
 #toast{position:fixed;z-index:9;left:50%;bottom:calc(var(--nav) + 84px);transform:translateX(-50%);width:max-content;max-width:90%;padding:11px 16px;border-radius:12px;background:var(--text);color:var(--bg)}
 .drop main{outline:3px dashed var(--accent);outline-offset:-6px;border-radius:14px}
 </style>
@@ -99,6 +116,10 @@ canvas{display:block;width:100%;border-radius:12px;background:#000}
     <button data-nav="prev" data-a="left"></button><button data-nav="down" data-a="down"></button><button data-nav="next" data-a="right"></button>
   </div>
 </section>
+<section id="settings" hidden>
+  <h1 data-t="settings"></h1>
+  <div id="groups"></div>
+</section>
 <section id="system" hidden>
   <h1 data-t="system"></h1>
   <div class="card" id="info"></div>
@@ -116,8 +137,32 @@ canvas{display:block;width:100%;border-radius:12px;background:#000}
 <div id="toast" role="status" hidden></div>
 <script>
 'use strict';
-const RU = {files:'Файлы',notes:'Заметки',screen:'Экран',system:'Система',upload:'Загрузить',newFolder:'Новая папка',newNote:'Новая заметка',save:'Сохранить',saved:'Сохранено',sd:'SD-карта',music:'Музыка',internal:'Память',emptyFolder:'Папка пуста. Загрузите файлы с телефона.',emptyNotes:'Здесь пока нет заметок.',open:'Открыть',edit:'Редактировать',download:'Скачать',rename:'Переименовать',move:'Переместить',del:'Удалить',cancel:'Отмена',ok:'Готово',name:'Название',deleteQ:'Удалить «%»?',deleteD:'Это нельзя отменить.',folder:'папка',moveTo:'Переместить в папку',moveHint:'Путь к папке, например /music/run',uploading:'Загружаю % из %',uploaded:'Загружено файлов: %',failed:'не удалось: %',retry:'Повторить',hide:'Скрыть',stop:'Остановить',waiting:'ожидает',noConn:'Нет связи с устройством',noSpace:'Не хватит места на карте: нужно %, свободно %',leave:'Есть несохранённые изменения',discard:'Не сохранять',untitled:'Заметка',command:'Команда',reboot:'Перезагрузить',logout:'Выйти',free:'свободно % из %',battery:'Заряд',version:'Версия',heap:'Свободная память',noSd:'карта не вставлена',rebootQ:'Перезагрузить устройство?',tooBig:'Файл слишком большой для редактирования',up:'Вверх',down:'Вниз',left:'Назад',right:'Дальше',back:'Назад',deleting:'Удаляю…',login:'Вход',loginHint:'Имя и пароль для входа без QR-кода.',user:'Имя',pass:'Новый пароль'};
-const EN = {files:'Files',notes:'Notes',screen:'Screen',system:'System',upload:'Upload',newFolder:'New folder',newNote:'New note',save:'Save',saved:'Saved',sd:'SD card',music:'Music',internal:'Internal',emptyFolder:'This folder is empty. Upload files from your phone.',emptyNotes:'No notes yet.',open:'Open',edit:'Edit',download:'Download',rename:'Rename',move:'Move',del:'Delete',cancel:'Cancel',ok:'Done',name:'Name',deleteQ:'Delete “%”?',deleteD:'This cannot be undone.',folder:'folder',moveTo:'Move to folder',moveHint:'Folder path, for example /music/run',uploading:'Uploading % of %',uploaded:'Files uploaded: %',failed:'failed: %',retry:'Retry',hide:'Hide',stop:'Stop',waiting:'waiting',noConn:'No connection to the device',noSpace:'Not enough space on the card: % needed, % free',leave:'You have unsaved changes',discard:'Don’t save',untitled:'Note',command:'Command',reboot:'Restart',logout:'Log out',free:'% free of %',battery:'Battery',version:'Version',heap:'Free memory',noSd:'no card',rebootQ:'Restart the device?',tooBig:'This file is too big to edit',up:'Up',down:'Down',left:'Previous',right:'Next',back:'Back',deleting:'Deleting…',login:'Login',loginHint:'User name and password for logging in without the QR code.',user:'User name',pass:'New password'};
+const RU = {files:'Файлы',notes:'Заметки',screen:'Экран',system:'Система',upload:'Загрузить',newFolder:'Новая папка',newNote:'Новая заметка',save:'Сохранить',saved:'Сохранено',sd:'SD-карта',music:'Музыка',internal:'Память',emptyFolder:'Папка пуста. Загрузите файлы с телефона.',emptyNotes:'Здесь пока нет заметок.',open:'Открыть',edit:'Редактировать',download:'Скачать',rename:'Переименовать',move:'Переместить',del:'Удалить',cancel:'Отмена',ok:'Готово',name:'Название',deleteQ:'Удалить «%»?',deleteD:'Это нельзя отменить.',folder:'папка',moveTo:'Переместить в папку',moveHint:'Путь к папке, например /music/run',uploading:'Загружаю % из %',uploaded:'Загружено файлов: %',failed:'не удалось: %',retry:'Повторить',hide:'Скрыть',stop:'Остановить',waiting:'ожидает',noConn:'Нет связи с устройством',noSpace:'Не хватит места на карте: нужно %, свободно %',leave:'Есть несохранённые изменения',discard:'Не сохранять',untitled:'Заметка',command:'Команда',reboot:'Перезагрузить',logout:'Выйти',free:'свободно % из %',battery:'Заряд',version:'Версия',heap:'Свободная память',noSd:'карта не вставлена',rebootQ:'Перезагрузить устройство?',tooBig:'Файл слишком большой для редактирования',up:'Вверх',down:'Вниз',left:'Назад',right:'Дальше',back:'Назад',deleting:'Удаляю…',login:'Вход',loginHint:'Имя и пароль для входа без QR-кода.',user:'Имя',pass:'Новый пароль',settings:'Настройки',never:'никогда',phoneTime:'Поставить время с телефона',forgetQ:'Забыть сеть «%»?',forget:'Забыть',unchanged:'не менять',noNets:'Сохранённых сетей нет',none:'нет',
+  look:'Внешний вид',led:'Светодиод',sound:'Звук и плеер',time:'Время',wifi:'Wi-Fi',apps:'Приложения',sys:'Устройство',
+  style:'Стиль',accent:'Свой основной цвет',background:'Свой цвет фона',bright:'Яркость экрана',dim:'Гасить экран через',flip:'Перевернуть экран',
+  ledEffect:'Эффект',ledColor:'Цвет',ledBright:'Яркость',ledSpeed:'Скорость эффекта',ledBlink:'Мигать при работе',
+  playerVolume:'Громкость плеера',lockAfter:'Карманный режим через',sounds:'Системные звуки',soundVolume:'Громкость системных звуков',
+  clock24:'24-часовой формат',ntp:'Время из интернета',timezone:'Часовой пояс',dst:'Летнее время',
+  apName:'Имя точки доступа',apPassword:'Пароль точки доступа',wifiStart:'Подключаться при включении',networks:'Сохранённые сети',
+  appsList:'Показывать на рабочем столе',startupApp:'Запускать при включении',
+  instantBoot:'Быстрый запуск без заставки',bleName:'Имя Bluetooth',usbLayout:'Раскладка BadUSB',usbDelay:'Задержка клавиш BadUSB',devMode:'Режим разработчика',
+  apHint:'Действует со следующего запуска точки доступа',
+  fx:{solid:'Один цвет',breathe:'Дыхание',cycle:'Смена цветов',wheel:'Цветовой круг',chase:'Бегущий огонь',tail:'Огонь с хвостом',rainbow:'Бегущая радуга',rainbowBreathe:'Дыхание радугой',disco:'Диско',fire:'Огонь'},
+  unit:{'%':'%',s:' с',h:' ч',ms:' мс'},
+  app:{Music:'Музыка',Files:'Файлы',Notes:'Заметки',Code:'Код',Phone:'Телефон',BLE:'Bluetooth','JS Interpreter':'Скрипты',Clock:'Часы',Others:'Инструменты',Connect:'Обмен','Wire Tools':'Провода'}};
+const EN = {files:'Files',notes:'Notes',screen:'Screen',system:'System',upload:'Upload',newFolder:'New folder',newNote:'New note',save:'Save',saved:'Saved',sd:'SD card',music:'Music',internal:'Internal',emptyFolder:'This folder is empty. Upload files from your phone.',emptyNotes:'No notes yet.',open:'Open',edit:'Edit',download:'Download',rename:'Rename',move:'Move',del:'Delete',cancel:'Cancel',ok:'Done',name:'Name',deleteQ:'Delete “%”?',deleteD:'This cannot be undone.',folder:'folder',moveTo:'Move to folder',moveHint:'Folder path, for example /music/run',uploading:'Uploading % of %',uploaded:'Files uploaded: %',failed:'failed: %',retry:'Retry',hide:'Hide',stop:'Stop',waiting:'waiting',noConn:'No connection to the device',noSpace:'Not enough space on the card: % needed, % free',leave:'You have unsaved changes',discard:'Don’t save',untitled:'Note',command:'Command',reboot:'Restart',logout:'Log out',free:'% free of %',battery:'Battery',version:'Version',heap:'Free memory',noSd:'no card',rebootQ:'Restart the device?',tooBig:'This file is too big to edit',up:'Up',down:'Down',left:'Previous',right:'Next',back:'Back',deleting:'Deleting…',login:'Login',loginHint:'User name and password for logging in without the QR code.',user:'User name',pass:'New password',settings:'Settings',never:'never',phoneTime:'Set the time from this phone',forgetQ:'Forget the network “%”?',forget:'Forget',unchanged:'keep',noNets:'No saved networks',none:'none',
+  look:'Look',led:'LED',sound:'Sound and player',time:'Time',wifi:'Wi-Fi',apps:'Apps',sys:'Device',
+  style:'Style',accent:'Own main colour',background:'Own background',bright:'Screen brightness',dim:'Screen off after',flip:'Turn the screen around',
+  ledEffect:'Effect',ledColor:'Colour',ledBright:'Brightness',ledSpeed:'Effect speed',ledBlink:'Blink while working',
+  playerVolume:'Player volume',lockAfter:'Pocket mode after',sounds:'System sounds',soundVolume:'System sound volume',
+  clock24:'24-hour clock',ntp:'Time from the internet',timezone:'Time zone',dst:'Daylight saving time',
+  apName:'Hotspot name',apPassword:'Hotspot password',wifiStart:'Connect at start',networks:'Saved networks',
+  appsList:'Show on the desktop',startupApp:'Open at start',
+  instantBoot:'Quick start without the logo',bleName:'Bluetooth name',usbLayout:'BadUSB keyboard layout',usbDelay:'BadUSB key delay',devMode:'Developer mode',
+  apHint:'Used the next time the hotspot starts',
+  fx:{solid:'One colour',breathe:'Breathe',cycle:'Colour cycle',wheel:'Colour wheel',chase:'Chase',tail:'Chase with tail',rainbow:'Rainbow chase',rainbowBreathe:'Rainbow breathe',disco:'Disco',fire:'Fire'},
+  unit:{'%':'%',s:' s',h:' h',ms:' ms'},
+  app:{BLE:'Bluetooth','JS Interpreter':'Scripts',Others:'Tools',Connect:'Transfer','Wire Tools':'Wires'}};
 const ru = /^(ru|uk|be|kk)/.test(navigator.language), T = ru ? RU : EN;
 const t = (k, ...a) => T[k].replace(/%/g, () => a.shift());
 document.documentElement.lang = ru ? 'ru' : 'en';
@@ -126,7 +171,7 @@ const ICONS = {
   folder:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z', file:'M6 3h8l4 4v14H6zM14 3v4h4',
   text:'M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6', music:'M9 18V6l10-2v12M9 18a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0zM19 16a3 2.5 0 1 1-6 0 3 2.5 0 0 1 6 0z',
   image:'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01', files:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-  notes:'M5 4h14v11l-5 5H5zM14 20v-5h5M9 9h6M9 13h3', screen:'M3 5h18v11H3zM9 20h6', system:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4',
+  notes:'M5 4h14v11l-5 5H5zM14 20v-5h5M9 9h6M9 13h3', screen:'M3 5h18v11H3zM9 20h6', settings:'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', system:'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4',
   up:'M12 19V5M6 11l6-6 6 6', down:'M12 5v14M6 13l6 6 6-6', left:'M19 12H5M11 6l-6 6 6 6', right:'M5 12h14M13 6l6 6-6 6'};
 const icon = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS[n]}"/></svg>`;
 function el(tag, props = {}, ...kids) {
@@ -448,6 +493,61 @@ document.querySelectorAll('[data-nav]').forEach(b => {
   b.onclick = guard(async () => { await command('nav ' + b.dataset.nav); setTimeout(guard(refresh), 300); });
 });
 
+// ---- settings: the device describes them, see settings_api.cpp
+const put = (k, v) => api('/api/settings', {method: 'POST', body: new URLSearchParams({k, v})});
+const control = {
+  bool: (i, set) => el('input', {type: 'checkbox', className: 'switch', role: 'switch', checked: i.v, onchange: e => set(e.target.checked ? 1 : 0)}),
+  range(i, set) {
+    const text = v => (i.k == 'dim' || i.k == 'lockAfter') && v == 0 ? T.never : (i.k == 'timezone' && v > 0 ? '+' : '') + +v + (T.unit[i.x] || '');
+    const out = el('output', {textContent: text(i.v)});
+    return [out, el('input', {type: 'range', min: i.min, max: i.max, step: i.step, value: i.v, oninput: e => out.textContent = text(e.target.value), onchange: e => set(e.target.value)})];
+  },
+  choice: (i, set) => pickOne(i.x.replace(/^=/, '').split('|').map((x, n) => [n, i.x[0] == '=' ? x : T.fx[x]]), i.v, set),
+  named: (i, set) => pickOne(i.n.map(n => [n, n || T.none]), i.v, set),
+  text: (i, set) => el('input', {type: 'text', value: i.v, minLength: i.min, maxLength: i.max, autocapitalize: 'none', autocomplete: 'off', onchange: e => set(e.target.value)}),
+  secret: (i, set) => el('input', {type: 'password', placeholder: T.unchanged, minLength: i.min, maxLength: i.max, autocomplete: 'new-password', onchange: async e => { if (e.target.value && await set(e.target.value)) e.target.value = ''; }}),
+  color: (i, set) => el('input', {type: 'color', value: i.v, onchange: e => set(e.target.value, true)}),
+  style: (i, set) => el('div', {className: 'styles'}, ...i.n.map(([name, fg, bg], n) => {
+    const b = el('button', {type: 'button', ariaPressed: n == i.v, onclick: () => set(n, true)}, el('i'), name);
+    b.style.cssText = `background:${bg};color:${fg}`;
+    return b;
+  })),
+  toggles: (i, set) => i.n.map(([n, on]) => setting(T.app[n] || n, el('input', {type: 'checkbox', className: 'switch', role: 'switch', checked: on, onchange: e => set((e.target.checked ? '+' : '-') + n)}))),
+  forget: (i, set) => i.n.length ? i.n.map(n => setting(n, el('button', {className: 'btn danger', textContent: T.forget, onclick: async () => { if (await ask(t('forgetQ', n), '', T.forget, 'btn danger')) set(n, true); }}))) : [el('p', {className: 'dim', textContent: T.noNets})],
+};
+function pickOne(items, value, set) {
+  const s = el('select', {onchange: e => set(e.target.value)}, ...items.map(([v, name]) => el('option', {value: v, textContent: name})));
+  s.value = value;
+  return s;
+}
+function setting(name, ...kids) {
+  for (const k of kids) if (k.matches('input,select')) k.ariaLabel = name;
+  return el('div', {className: 'set'}, el('span', {textContent: name}), ...kids);
+}
+const showSettings = guard(async () => {
+  const {items} = await (await api('/api/settings')).json(), cards = {};
+  for (const i of items) {
+    const g = i.g == 'system' ? 'sys' : i.g;
+    const card = cards[g] ??= el('div', {className: 'card'}, el('h2', {textContent: T[g]}));
+    const set = async (v, reload) => {
+      try { await put(i.k, v); if (reload) await showSettings(); else toast(T.saved); return true; }
+      catch (e) { toast(e.message); showSettings(); }
+    };
+    const kids = [control[i.t](i, set)].flat();
+    if (i.t == 'toggles' || i.t == 'forget') card.append(el('div', {className: 'set'}, el('span', {textContent: i.k == 'apps' ? T.appsList : T[i.k]})), ...kids);
+    else card.append(setting(T[i.k] || i.k, ...kids));
+    if (i.k == 'apPassword') card.lastChild.firstChild.append(el('small', {textContent: T.apHint}));
+  }
+  cards.time?.append(el('div', {className: 'pair'}, el('button', {className: 'btn', id: 'phonetime', textContent: T.phoneTime, onclick: guard(async () => {
+    const d = new Date();
+    await put('now', Math.floor(d / 1000) - d.getTimezoneOffset() * 60);
+    toast(T.saved);
+  })})));
+  const y = scrollY;
+  $('groups').replaceChildren(...Object.values(cards));
+  scrollTo(0, y);
+});
+
 // ---- system
 async function loadInfo() { info = await (await api('/api/info')).json(); }
 const showSystem = guard(async () => {
@@ -479,12 +579,12 @@ function show(name) {
   for (const s of document.querySelectorAll('main>section')) s.hidden = s.id != name;
   for (const b of $('tabs').children) name == b.dataset.tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current');
   scrollTo(0, 0);
-  ({files: () => openDir(dir), notes: openNotes, screen: follow, system: showSystem})[name]();
+  ({files: () => openDir(dir), notes: openNotes, screen: follow, settings: showSettings, system: showSystem})[name]();
 }
 document.querySelectorAll('[data-t]').forEach(e => e.textContent = T[e.dataset.t]);
 $('eback').innerHTML = icon('left');
 $('eback').ariaLabel = T.back;
-for (const n of ['files', 'notes', 'screen', 'system']) {
+for (const n of ['files', 'notes', 'screen', 'settings', 'system']) {
   const b = el('button', {onclick: () => show(n)});
   b.dataset.tab = n;
   b.innerHTML = icon(n);

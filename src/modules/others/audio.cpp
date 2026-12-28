@@ -1,3 +1,4 @@
+#include "modules/pocket/music.h"
 #include "audio.h"
 #include "core/mykeyboard.h"
 
@@ -463,6 +464,7 @@ static bool startAsyncPlayback(
 // ===== CORE PLAYBACK FUNCTIONS =====
 
 bool playAudioFile(FS *fs, String filepath, PlaybackMode mode) {
+    if (music::active()) return false; // the player has the sound output
     if (!bruceConfig.soundEnabled) return false;
 
     if (!validateAudioFile(fs, filepath)) { return false; }
@@ -544,6 +546,7 @@ bool playAudioFile(FS *fs, String filepath, PlaybackMode mode) {
 }
 
 bool playAudioRTTTLString(String song, PlaybackMode mode) {
+    if (music::active()) return false; // the player has the sound output
     if (!bruceConfig.soundEnabled) return false;
 
     song.trim();
@@ -612,6 +615,7 @@ bool playAudioRTTTLString(String song, PlaybackMode mode) {
     return startAsyncPlayback(generator, source, audioout, "RTTTL");
 }
 bool tts(String text, PlaybackMode mode) {
+    if (music::active()) return false; // the player has the sound output
     if (!bruceConfig.soundEnabled) return false;
 
     text.trim();
@@ -661,6 +665,7 @@ bool isAudioFile(const String &filepath) {
 }
 
 void playTone(unsigned int frequency, unsigned long duration, short waveType, PlaybackMode mode) {
+    if (music::active()) return; // the player has the sound output
     if (!bruceConfig.soundEnabled) return;
 
     // Stop any current playback
@@ -835,6 +840,7 @@ static void cardputerTone(unsigned int frequency, unsigned long duration) {
 #endif
 
 void _tone(unsigned int frequency, unsigned long duration, PlaybackMode mode) {
+    if (music::active()) return; // the player has the sound output
     if (!bruceConfig.soundEnabled) return;
 
 #if defined(HAS_SPEAKER)

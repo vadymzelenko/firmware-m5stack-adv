@@ -1,5 +1,6 @@
 #include "kbd_events.h"
 #include "display.h"
+#include "modules/pocket/shell.h"
 #include <Keyboard.h>
 #include <globals.h>
 
@@ -16,12 +17,15 @@ static QueueHandle_t queue = nullptr;
 static volatile int captures = 0;
 static volatile bool g0 = false;
 static uint8_t mods = 0;
+static volatile bool alt = false; // unlike mods it survives the change from one app to the next
 static Event held;
 static uint8_t heldRow = 0xFF, heldCol = 0xFF;
 static uint32_t nextRepeat = 0;
 
 bool capturing() { return captures > 0; }
 bool g0Down() { return g0; }
+bool altDown() { return alt; }
+void setAlt(bool down) { alt = down; }
 
 static void resetState() {
     mods = 0;
@@ -37,8 +41,10 @@ static void clearClassicFlags() {
 
 static void setCaptures(int n) {
     inputLock();
+    uint8_t kept = n > 0 && captures > 0 ? mods : 0; // still held while one app follows another
     captures = n;
     resetState();
+    mods = kept;
     clearClassicFlags();
     inputUnlock();
 }
@@ -65,29 +71,11 @@ static uint8_t modifierOf(uint8_t row, uint8_t col) {
     return 0;
 }
 
-void pushKey(uint8_t row, uint8_t col, bool pressed) {
-    if (row > 3 || col > 13) return;
-    uint8_t mod = modifierOf(row, col);
-    if (mod) {
-        if (pressed) mods |= mod;
-        else mods &= ~mod;
-        // Keep the classic state in step so no modifier is stuck once the capture ends.
-        fn_key_pressed = mods & FN;
-        shift_key_pressed = mods & SHIFT_KEY;
-        if (pressed && (mods & FN) && (mods & SHIFT_KEY)) caps_lock = !caps_lock;
-        if (pressed && mod != OPT_KEY) wakeUpScreen();
-        if (!pressed || mod != OPT_KEY) return;
-    }
-    if (!pressed) {
-        if (row == heldRow && col == heldCol) heldRow = heldCol = 0xFF;
-        return;
-    }
-    if (wakeUpScreen()) return; // this press only turned the screen on
-
+static Event translate(uint8_t row, uint8_t col, uint8_t mods) {
     Event ev;
     ev.mods = mods;
     const KeyValue_t &k = _key_value_map[row][col];
-    if (mod == OPT_KEY) ev.code = Opt;
+    if (modifierOf(row, col) == OPT_KEY) ev.code = Opt;
     else if (col == 13 && row == 0) ev.code = Backspace;
     else if (col == 13 && row == 2) ev.code = Enter;
     else if (col == 0 && row == 1) ev.code = Tab;
@@ -104,6 +92,35 @@ void pushKey(uint8_t row, uint8_t col, bool pressed) {
             if (n != Char) ev.code = n;
         }
     }
+    return ev;
+}
+
+bool globalKey(uint8_t row, uint8_t col) {
+    if (row > 3 || col > 13 || modifierOf(row, col)) return false;
+    return shell::globalKey(translate(row, col, ALT));
+}
+
+void pushKey(uint8_t row, uint8_t col, bool pressed) {
+    if (row > 3 || col > 13) return;
+    uint8_t mod = modifierOf(row, col);
+    if (mod) {
+        if (mod == ALT) alt = pressed;
+        if (pressed) mods |= mod;
+        else mods &= ~mod;
+        // Keep the classic state in step so no modifier is stuck once the capture ends.
+        fn_key_pressed = mods & FN;
+        shift_key_pressed = mods & SHIFT_KEY;
+        if (pressed && (mods & FN) && (mods & SHIFT_KEY)) caps_lock = !caps_lock;
+        if (pressed && mod != OPT_KEY) wakeUpScreen();
+        if (!pressed || mod != OPT_KEY) return;
+    }
+    if (!pressed) {
+        if (row == heldRow && col == heldCol) heldRow = heldCol = 0xFF;
+        return;
+    }
+    if (wakeUpScreen()) return; // this press only turned the screen on
+
+    Event ev = translate(row, col, mods);
     xQueueSend(queue, &ev, 0);
 
     if (ev.code == Enter || ev.code == Esc || ev.code == Opt) return;
@@ -146,6 +163,21 @@ static bool readRemote(Event &ev) {
 }
 
 bool read(Event &ev, uint32_t waitMs) {
+    uint32_t start = millis();
+    while (true) {
+        // Polling (waitMs = 0) is done by long jobs looking for Esc: they are not interrupted
+        if (waitMs && shell::leaving()) {
+            ev = Event();
+            ev.code = Leave;
+            return true;
+        }
+        uint32_t elapsed = millis() - start;
+        if (!readRaw(ev, elapsed >= waitMs ? 0 : waitMs - elapsed)) return false;
+        if (!shell::globalKey(ev)) return true;
+    }
+}
+
+bool readRaw(Event &ev, uint32_t waitMs) {
     uint32_t start = millis();
     while (true) {
         if (readRemote(ev)) return true;

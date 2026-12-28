@@ -26,6 +26,18 @@ int batteryPercent() {
     return b > 0 && b <= 100 ? b : -1;
 }
 
+bool charging() { return isCharging(); }
+std::string clockText() {
+    if (!clock_set) return "";
+    struct tm now = rtc.getTimeStruct();
+    char b[8];
+    int h = bruceConfig.clock24hr ? now.tm_hour : (now.tm_hour + 11) % 12 + 1;
+    snprintf(b, sizeof(b), "%d:%02d", h, now.tm_min);
+    return b;
+}
+bool sdPresent() { return sdcardMounted; }
+bool wifiOn() { return WiFi.getMode() != WIFI_MODE_NULL; }
+
 bool loadBlob(const char *key, void *data, size_t size) {
     Preferences p;
     if (!p.begin(NVS_SPACE, true)) return false;
@@ -71,6 +83,34 @@ void freeForAudio() {
     if (WiFi.getMode() != WIFI_MODE_NULL || wifiConnected) wifiDisconnect();
     stopBLEStack();
     Serial.printf("Player: free heap %u -> %u\n", (unsigned)before, (unsigned)freeHeap());
+}
+
+
+static volatile bool serviceStop = false;
+static SemaphoreHandle_t serviceDone = nullptr;
+void startService(void (*fn)()) {
+    if (!serviceDone) serviceDone = xSemaphoreCreateBinary();
+    serviceStop = false;
+    // Reads the playlist from the card and writes the NVS, both need a few KB of stack
+    BaseType_t ok = xTaskCreatePinnedToCore(
+        [](void *p) {
+            while (!serviceStop) {
+                ((void (*)())p)();
+                vTaskDelay(pdMS_TO_TICKS(25));
+            }
+            xSemaphoreGive(serviceDone);
+            vTaskDelete(nullptr);
+        },
+        "music", 5120, (void *)fn, 2, nullptr, 1
+    );
+    if (ok != pdPASS) {
+        Serial.println("No memory for the music task");
+        xSemaphoreGive(serviceDone);
+    }
+}
+void stopService() {
+    serviceStop = true;
+    if (serviceDone) xSemaphoreTake(serviceDone, pdMS_TO_TICKS(3000));
 }
 
 } // namespace plat

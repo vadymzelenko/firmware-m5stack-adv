@@ -12,9 +12,6 @@ String num_keyboard(
     const String &mytext, int maxSize = 76, const String &msg = "Insert your number:", bool mask_input = false
 );
 
-// Opens a menu to pick the keyboard language and saves the choice to bruceConfig
-void setKeyboardLanguage();
-
 void __attribute__((weak)) powerOff();
 void __attribute__((weak)) goToDeepSleep();
 
@@ -27,6 +24,5 @@ keyStroke _getKeyPress(); // This function must be implemented in the interface.
                           // by using the flag HAS_KEYBOARD
 
 // Core functions, depends on the implementation of the funtions above in the interface.h
-bool checkShortcutPress();
 int checkNumberShortcutPress();
 char checkLetterShortcutPress();

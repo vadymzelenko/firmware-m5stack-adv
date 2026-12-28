@@ -16,12 +16,11 @@ void drawStyles(int selected, int top) {
         const ColorEntry &e = UI_COLORS[top + line];
         bool on = top + line == selected;
         int y = ui::BODY_Y + line * ui::ROW_H;
-        uint16_t bg = on ? c.accent : c.bg, fg = on ? c.onAccent : c.text;
-        if (on) gfx::fill(0, y, gfx::W, ui::ROW_H, bg);
+        uint16_t bg = on ? c.soft : c.bg, fg = c.text;
+        if (on) gfx::box(0, y, gfx::W, ui::ROW_H, 5, bg, c.accent, c.bg);
         gfx::text(6, y + 2, e.name, 18, gfx::M, fg, bg);
         // Sample: main colour on the background of this style
-        gfx::fill(192, y + 1, 42, ui::ROW_H - 2, on ? c.onAccent : c.text);
-        gfx::fill(193, y + 2, 40, ui::ROW_H - 4, e.bgColor);
+        gfx::box(190, y + 2, 44, ui::ROW_H - 4, 4, e.bgColor, c.line, bg);
         gfx::fill(196, y + 4, 22, ui::ROW_H - 8, e.priColor);
         gfx::fill(220, y + 4, 10, ui::ROW_H - 8, e.secColor);
     }

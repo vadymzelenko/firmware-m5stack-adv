@@ -19,6 +19,10 @@ void idle();                      // short yield inside long loops
 uint32_t freeHeap();
 uint32_t random32();
 int batteryPercent(); // -1 when unknown
+bool charging();
+std::string clockText(); // "12:45", empty when the time is unknown
+bool sdPresent();        // state only, does not try to mount
+bool wifiOn();
 
 // Small settings kept in NVS (survive a reboot and a card change).
 bool loadBlob(const char *key, void *data, size_t size);
@@ -29,5 +33,18 @@ void saveString(const char *key, const std::string &value);
 void screen(bool on);  // backlight and panel
 void keepAwake();      // holds off Bruce's own dimmer
 void freeForAudio();   // stops WebUI, WiFi, BLE and other sound output, and gives their RAM back
+
+
+// JavaScript. Both return true when there is an error and fill it in.
+struct ScriptError {
+    int line = 0, column = 0;
+    std::string text;
+};
+bool checkScript(const char *text, size_t size, ScriptError &error); // syntax only; text[size] must be 0
+bool runScript(const std::string &path, ScriptError &error);          // returns when the script has ended
+
+// Background task that calls fn about every 25 ms. One at a time.
+void startService(void (*fn)());
+void stopService(); // returns when fn is not running any more
 
 } // namespace plat

@@ -20,6 +20,7 @@ enum Code : uint8_t {
     Down,
     Left,
     Right,
+    Leave, // another app was asked for: save and return (see modules/pocket/shell.h)
 };
 
 enum Mods : uint8_t { FN = 1, SHIFT_KEY = 2, CTRL = 4, ALT = 8, OPT_KEY = 16, REPEAT = 32 };
@@ -44,11 +45,14 @@ struct Event {
     }
 };
 
-// Waits up to waitMs for the next event.
+// Waits up to waitMs for the next event. Keys that work everywhere (Alt + ...) are handled inside.
 bool read(Event &ev, uint32_t waitMs);
+// The same without the global keys.
+bool readRaw(Event &ev, uint32_t waitMs);
 void flush();
 // Level of the side button (G0).
 bool g0Down();
+bool altDown();
 
 struct Capture {
     Capture();
@@ -67,6 +71,9 @@ bool capturing();
 void pushKey(uint8_t row, uint8_t col, bool pressed);
 void pushG0(bool down);
 void tick(); // key repeat
+void setAlt(bool down);
+// Alt + this key while a classic app has the keyboard. True when it was a global key.
+bool globalKey(uint8_t row, uint8_t col);
 
 } // namespace kbd
 #endif

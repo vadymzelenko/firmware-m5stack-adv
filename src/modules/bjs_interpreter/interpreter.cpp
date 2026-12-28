@@ -1,9 +1,24 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "interpreter.h"
 #include "core/display.h"
+#include "core/kbd_events.h"
 #include "core/utils.h"
+#include "modules/pocket/gfx.h"
+#include "modules/pocket/music.h"
+#include "modules/pocket/plat.h"
+#include "modules/pocket/shell.h"
+#include "modules/pocket/ui.h"
 
-static void js_log_func(void *opaque, const void *buf, size_t buf_len) { fwrite(buf, 1, buf_len, stdout); }
+ScriptReport *scriptReport = nullptr;
+
+void scriptOutput(const char *text, size_t size) {
+    fwrite(text, 1, size, stdout);
+    if (!scriptReport) return;
+    std::string &out = scriptReport->output;
+    out.append(text, size);
+    if (out.size() > 1200) out.erase(0, out.size() - 800);
+}
+static void js_log_func(void *opaque, const void *buf, size_t buf_len) { scriptOutput((const char *)buf, buf_len); }
 
 extern "C" {
 #include "mqjs_stdlib.h"
@@ -23,7 +38,7 @@ TaskHandle_t interpreterTaskHandler = NULL;
 static int js_interrupt_handler(JSContext *ctx, void *opaque) {
     (void)ctx;
     (void)opaque;
-    return interpreter_state < 0 || (interpreter_state == 2 && check(EscPress));
+    return interpreter_state < 0 || shell::leaving() || (interpreter_state == 2 && check(EscPress));
 }
 
 static void stopInterpreterTask() {
@@ -39,7 +54,7 @@ void interpreterHandler(void *pvParameters) {
         return;
     }
 
-    while (interpreter_state != 2) { vTaskDelay(pdMS_TO_TICKS(500)); }
+    while (interpreter_state != 2) { vTaskDelay(pdMS_TO_TICKS(10)); }
 
     tft.fillScreen(TFT_BLACK);
 #if defined(HAS_TOUCH)
@@ -61,6 +76,7 @@ void interpreterHandler(void *pvParameters) {
     } else {
         mem_size = 100000;
     }
+    if (music::active() && mem_size > 48000) mem_size = 48000; // the player needs some for the next track
     log_d(
         "JS engine memory: %zu bytes (max_alloc: %zu, psram: %s)",
         mem_size,
@@ -216,6 +232,73 @@ bool run_bjs_script_headless(FS &fs, const String &filename) {
     interpreter_state = 1;
     startInterpreterTask();
     return true;
+}
+
+// ---- for the code editor (modules/pocket/plat.h) ----
+
+bool plat::checkScript(const char *text, size_t size, ScriptError &error) {
+    // Only what is free without squeezing the rest of the system. Too long scripts are not checked.
+    size_t block = ESP.getMaxAllocHeap(), arena = min<size_t>(32768, block > 12000 ? block - 12000 : 0) & ~7u;
+    if (arena < 12000) return false;
+    std::unique_ptr<uint8_t[]> memory(new (std::nothrow) uint8_t[arena]);
+    if (!memory) return false;
+    js::ParseError e;
+    if (!js::parse(js_stdlib, memory.get(), arena, text, size, e)) return false;
+    error.line = e.line;
+    error.column = e.column;
+    error.text = e.text;
+    return true;
+}
+
+bool plat::runScript(const std::string &path, ScriptError &error) {
+    ScriptReport report;
+    {
+        kbd::Release release; // scripts read the classic flags
+        const bool sd = path.compare(0, 4, "/sd/") == 0;
+        FS &fs = sd ? (FS &)SD : (FS &)LittleFS;
+        if (interpreterTaskHandler) {
+            error.text = "another script is running";
+            return true;
+        }
+        gfx::clear(0);
+        scriptReport = &report;
+        if (!run_bjs_script_headless(fs, path.substr(sd ? 3 : 9).c_str())) {
+            scriptReport = nullptr;
+            error.text = "not enough memory";
+            return true;
+        }
+        if (music::active()) {
+            bool alone = ESP.getMaxAllocHeap() < 44000;
+            for (const char *word : {"wifi", "ble", "audio", "mic", "subghz", "badusb"}) alone |= strstr(script, word) != nullptr;
+            if (alone) music::stop();
+        }
+        interpreter_state = 2;
+        while (interpreter_state > 0) delay(10);
+        if (interpreter_state == -1) interpreterTaskHandler = NULL;
+        returnToMenu = false;
+        scriptReport = nullptr;
+    }
+    if (report.failed) {
+        error.line = report.error.line;
+        error.column = report.error.column;
+        error.text = report.error.text;
+        return true;
+    }
+    // Ended by itself: the result stays on the screen until a key is pressed
+    if (report.stopped || shell::leaving() || millis() - previousMillis < 500) return false;
+    const gfx::Colors c = gfx::colors();
+    if (!report.output.empty()) {
+        gfx::clear(c.bg);
+        ui::header("Output");
+        auto lines = ui::wrap(report.output, 39, 100);
+        const size_t shown = 11, from = lines.size() > shown ? lines.size() - shown : 0;
+        for (size_t i = from; i < lines.size(); i++)
+            gfx::label(3, ui::BODY_Y + 3 + (i - from) * 9, lines[i].c_str(), gfx::S, c.text, c.bg);
+    }
+    ui::footer("The script has ended   any key = back");
+    kbd::Capture capture;
+    ui::waitKey();
+    return false;
 }
 
 String getScriptsFolder(FS *&fs) {

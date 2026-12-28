@@ -738,7 +738,6 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
     String PreFolder = rootPath;
     tft.drawPixel(0, 0, 0);
     tft.fillScreen(bruceConfig.bgColor); // TODO: Does only the T-Embed CC1101 need this?
-    tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
     if (&fs == &SD) {
         if (!setupSdCard()) {
             displayError("Fail Mounting SD", true);
@@ -750,17 +749,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
         sdOptions.clear();
         for (auto &f : fileList) {
             String label = f.filename + (f.folder && !f.operation ? "/" : "");
-            Option opt(label, []() {});
-            // Matches the colors the old listFiles() drew: folders dimmer than files, "> Back" in
-            // ALCOLOR; plain files keep drawOptions()'s default (fgcolor) by leaving hasColor unset.
-            if (f.operation) {
-                opt.hasColor = true;
-                opt.color = ALCOLOR;
-            } else if (f.folder) {
-                opt.hasColor = true;
-                opt.color = getColorVariation(bruceConfig.priColor);
-            }
-            sdOptions.push_back(opt);
+            sdOptions.emplace_back(label, []() {});
         }
     };
     readFs(fs, Folder, allowed_ext);
@@ -770,8 +759,6 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
         if (exit) break; // stop this loop and return to the previous loop
 
         if (strcmp(PreFolder.c_str(), Folder.c_str()) != 0 || reload) {
-            tft.fillScreen(bruceConfig.bgColor);
-            tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
             Serial.println("reload to read: " + Folder);
             readFs(fs, Folder, allowed_ext);
             rebuildSdOptions();
@@ -783,7 +770,7 @@ String loopSD(FS &fs, bool filePicker, const String &allowed_ext, String rootPat
             readFs(fs, Folder, allowed_ext);
             rebuildSdOptions();
         }
-        index = loopOptions(sdOptions, MENU_TYPE_REGULAR, "", index, false, true, PAGE_JUMP_SIZE, false);
+        index = loopOptions(sdOptions, MENU_TYPE_REGULAR, Folder.c_str(), index, false, true, PAGE_JUMP_SIZE);
 
         if (index < 0) { // ESC
         BACK_FOLDER:

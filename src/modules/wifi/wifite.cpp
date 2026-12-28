@@ -22,7 +22,7 @@ int choose(const String &title,const std::vector<String> &labels,int initial=0) 
     int selected=-1; std::vector<Option> items;
     for(size_t i=0;i<labels.size();++i) items.emplace_back(labels[i],[&,i]{selected=i;});
     clearNavigation(); returnToMenu=false;
-    loopOptions(items,MENU_TYPE_REGULAR,title.c_str(),initial,false,false,0,true);
+    loopOptions(items,MENU_TYPE_REGULAR,title.c_str(),initial);
     clearNavigation(); returnToMenu=false; return selected;
 }
 void view(const String &title,const String &text) { ScrollableTextArea area(title);area.fromString(text);area.show();clearNavigation(); }

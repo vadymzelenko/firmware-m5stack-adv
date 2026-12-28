@@ -674,7 +674,7 @@ void RFScan::open_signal_menu(int index) {
     options.emplace_back("Close Menu", [&]() { action = CLOSE_MENU; });
 
     draw_capture_list();
-    loopOptions(options, MENU_TYPE_REGULAR, "RF signal", 0, false, false, 0, true, true);
+    loopOptions(options, MENU_TYPE_REGULAR, "RF signal", 0);
     rf_clear_nav_state();
     returnToMenu = false;
 
@@ -733,7 +733,7 @@ void RFScan::open_scan_options() {
         rf_clear_nav_state();
         returnToMenu = false;
         draw_capture_list();
-        loopOptions(options, MENU_TYPE_REGULAR, "RF scan options", 0, false, false, 0, true, true);
+        loopOptions(options, MENU_TYPE_REGULAR, "RF scan options", 0);
         rf_clear_nav_state();
         returnToMenu = false;
     }
@@ -869,7 +869,7 @@ void RFScan::set_threshold() {
         {"(-80) Less Accurate", [&]() { rssiThreshold = -80; }},
     };
     draw_capture_list();
-    loopOptions(options, MENU_TYPE_REGULAR, "RF threshold", idx, false, false, 0, true, true);
+    loopOptions(options, MENU_TYPE_REGULAR, "RF threshold", idx);
 }
 /*
 // Using similar function from rf_utils.h

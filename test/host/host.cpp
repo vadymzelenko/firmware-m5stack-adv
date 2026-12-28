@@ -1,5 +1,10 @@
 #include "host.h"
 #include "host_gfx.h"
+#include "modules/pocket/shell.h"
+#ifdef HAVE_JS
+#include "modules/pocket/logic/js_parse.h"
+extern "C" const JSSTDLibraryDef js_stdlib;
+#endif
 #include "modules/pocket/files.h"
 #include <cstdio>
 #include <cstdlib>
@@ -7,7 +12,10 @@
 #include <vector>
 
 std::string sdRoot;
-bool screenOn = true, radiosFreed = false;
+bool screenOn = true, radiosFreed = false, altHeld = false;
+std::string ranScript;
+plat::ScriptError scriptResult;
+static void (*service)() = nullptr;
 std::map<std::string, std::string> nvs;
 FakeAudio fake;
 int failures = 0;
@@ -15,11 +23,16 @@ int failures = 0;
 // ---------------------------------------------------------------- clock
 static uint32_t now = 1000;
 static void advance(uint32_t ms) {
+    while (ms > 20) { // the background service runs all the time
+        advance(20);
+        ms -= 20;
+    }
     now += ms;
     if (fake.status.state == audio::State::Playing) {
         fake.status.positionMs += ms;
         if (fake.status.positionMs >= fake.trackMs) fake.status.state = audio::State::Ended;
     }
+    if (service) service();
 }
 uint32_t millis() { return now; }
 void delay(uint32_t ms) { advance(ms); }
@@ -44,6 +57,32 @@ void saveString(const char *k, const std::string &v) { nvs[k] = v; }
 void screen(bool on) { screenOn = on; }
 void keepAwake() {}
 void freeForAudio() { radiosFreed = true; }
+bool charging() { return false; }
+std::string clockText() { return "12:45"; }
+bool sdPresent() { return true; }
+bool wifiOn() { return false; }
+void startService(void (*fn)()) { service = fn; }
+void stopService() { service = nullptr; }
+bool checkScript(const char *text, size_t size, ScriptError &e) {
+#ifdef HAVE_JS
+    static uint64_t memory[4096];
+    js::ParseError p;
+    if (!js::parse(js_stdlib, memory, sizeof(memory), text, size, p)) return false;
+    e.line = p.line;
+    e.column = p.column;
+    e.text = p.text;
+    return true;
+#else
+    (void)text, (void)size, (void)e;
+    return false;
+#endif
+}
+bool runScript(const std::string &path, ScriptError &e) {
+    ranScript = path;
+    e = scriptResult;
+    scriptResult = ScriptError();
+    return !e.text.empty();
+}
 } // namespace plat
 
 void bruceFileActions(const std::string &path) { printf("bruce actions: %s\n", path.c_str()); }
@@ -99,6 +138,7 @@ void ch(char c, uint8_t mods) {
     e.ch = (mods & kbd::SHIFT_KEY) && c >= 'a' && c <= 'z' ? c - 32 : c;
     if ((mods & kbd::SHIFT_KEY) && c == '/') e.ch = '?';
     if ((mods & kbd::SHIFT_KEY) && c == '1') e.ch = '!';
+    if ((mods & kbd::SHIFT_KEY) && c == '0') e.ch = ')';
     e.mods = mods;
     if (mods & kbd::FN) {
         kbd::Code n = e.nav();
@@ -115,11 +155,24 @@ void typeText(const std::string &s) {
 }
 
 namespace kbd {
+bool altDown() { return altHeld; }
+void setAlt(bool down) { altHeld = down; }
 Capture::Capture() {}
 Capture::~Capture() {}
 void flush() {}
 bool g0Down() { return g0State; }
 bool read(Event &ev, uint32_t waitMs) {
+    while (true) {
+        if (waitMs && shell::leaving()) {
+            ev = Event();
+            ev.code = Leave;
+            return true;
+        }
+        if (!readRaw(ev, waitMs)) return false;
+        if (!shell::globalKey(ev)) return true;
+    }
+}
+bool readRaw(Event &ev, uint32_t waitMs) {
     advance(1);
     if (!waitMs) return false; // polling for "Esc = stop" must not eat scripted keys
     while (true) {

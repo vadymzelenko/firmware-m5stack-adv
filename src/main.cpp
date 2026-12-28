@@ -4,10 +4,12 @@
 #include "core/boot_guard.h"
 
 #include "core/bus_HAL.h"
+#include "core/kbd_events.h"
 #include "core/powerSave.h"
 #include "core/ram_profile.h"
 #include "core/serial_commands/cli.h"
 #include "core/utils.h"
+#include "modules/pocket/shell.h"
 #include "current_year.h"
 #include "esp32-hal-psram.h"
 #include "esp_heap_caps.h"
@@ -108,6 +110,11 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
             touchPoint.Clear();
             checkAndRecoverSysI2CBus();
             InputHandler();
+            if (shell::leaving() && !kbd::capturing()) {
+                // Alt + Tab in a classic app: it sees Esc until it is back at the desktop
+                returnToMenu = true;
+                EscPress = AnyKeyPress = (millis() / 60) & 1;
+            }
             inputUnlock();
             timer = millis();
         }
@@ -164,6 +171,7 @@ volatile int tftHeight = TFT_WIDTH;
 
 #include "core/bus_HAL.h"
 #include "core/display.h"
+#include "core/kbd_events.h"
 #include "core/led_control.h"
 #include "core/mykeyboard.h"
 #include "core/sd_functions.h"
@@ -173,6 +181,8 @@ volatile int tftHeight = TFT_WIDTH;
 #include "core/wifi/wifi_common.h"
 #include "modules/bjs_interpreter/interpreter.h" // for JavaScript interpreter
 #include "modules/others/audio.h"                // for playAudioFile
+#include "modules/pocket/gfx.h"
+#include "modules/pocket/shell.h"
 #include "modules/rf/rf_utils.h"                 // for initCC1101once
 #include <Wire.h>
 
@@ -272,111 +282,43 @@ void begin_tft() {
 }
 
 /*********************************************************************
- **  Function: boot_screen
- **  Draw boot screen
+ **  Function: customBootImage
+ **  boot.jpg or boot.gif of the user, on the card or in the internal memory
  *********************************************************************/
-void boot_screen() {
-    tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-    tft.setTextSize(FM);
-    tft.drawPixel(0, 0, bruceConfig.bgColor);
-    tft.drawCentreString("Bruce", tftWidth / 2, 10, 1);
-    tft.setTextSize(FP);
-    tft.drawCentreString(BRUCE_VERSION, tftWidth / 2, 25, 1);
-    tft.setTextSize(FM);
-    tft.drawCentreString(
-        "PREDATORY FIRMWARE", tftWidth / 2, tftHeight + 2, 1
-    ); // will draw outside the screen on non touch devices
+static bool customBootImage() {
+    if (bruceConfig.theme.boot_img)
+        return drawImg(
+            *bruceConfig.themeFS(), bruceConfig.getThemeItemImg(bruceConfig.theme.paths.boot_img), 0, 0, true, 3000
+        );
+    for (const char *name : {"/boot.jpg", "/boot.gif"}) {
+        if (sdcardMounted && SD.exists(name)) return drawImg(SD, name, 0, 0, true, 3000);
+        if (LittleFS.exists(name)) return drawImg(LittleFS, name, 0, 0, true, 3000);
+    }
+    return false;
 }
 
 /*********************************************************************
- **  Function: boot_screen_anim
- **  Draw boot screen
+ **  Function: boot_screen
+ **  The name in an outlined box and a line that runs below it. Any key skips it.
  *********************************************************************/
-void boot_screen_anim() {
-    boot_screen();
-    int i = millis();
-    // checks for boot.jpg in SD and LittleFS for customization
-    int boot_img = 0;
-    bool drawn = false;
-    if (sdcardMounted) {
-        if (SD.exists("/boot.jpg")) boot_img = 1;
-        else if (SD.exists("/boot.gif")) boot_img = 3;
+void boot_screen() {
+    const gfx::Colors c = gfx::colors();
+    gfx::clear(c.bg);
+    bool custom = customBootImage();
+    if (!custom) {
+        gfx::box(58, 36, 124, 44, 12, c.soft, c.accent, c.bg);
+        gfx::label(120 - gfx::width("Bruce", gfx::L) / 2, 50, "Bruce", gfx::L, c.text, c.soft);
+        gfx::centered(116, BRUCE_VERSION, gfx::S, c.dim, c.bg);
     }
-    if (boot_img == 0 && LittleFS.exists("/boot.jpg")) boot_img = 2;
-    else if (boot_img == 0 && LittleFS.exists("/boot.gif")) boot_img = 4;
-    if (bruceConfig.theme.boot_img) boot_img = 5; // override others
-
-    tft.drawPixel(0, 0, 0);       // Forces back communication with TFT, to avoid ghosting
-                                  // Start image loop
-    while (millis() < i + 7000) { // boot image lasts for 5 secs
-        if ((millis() - i > 2000) && !drawn) {
-            tft.fillRect(0, 45, tftWidth, tftHeight - 45, bruceConfig.bgColor);
-            if (boot_img > 0 && !drawn) {
-                tft.fillScreen(bruceConfig.bgColor);
-                if (boot_img == 5) {
-                    drawImg(
-                        *bruceConfig.themeFS(),
-                        bruceConfig.getThemeItemImg(bruceConfig.theme.paths.boot_img),
-                        0,
-                        0,
-                        true,
-                        3600
-                    );
-                    Serial.println("Image from SD theme");
-                } else if (boot_img == 1) {
-                    drawImg(SD, "/boot.jpg", 0, 0, true);
-                    Serial.println("Image from SD");
-                } else if (boot_img == 2) {
-                    drawImg(LittleFS, "/boot.jpg", 0, 0, true);
-                    Serial.println("Image from LittleFS");
-                } else if (boot_img == 3) {
-                    drawImg(SD, "/boot.gif", 0, 0, true, 3600);
-                    Serial.println("Image from SD");
-                } else if (boot_img == 4) {
-                    drawImg(LittleFS, "/boot.gif", 0, 0, true, 3600);
-                    Serial.println("Image from LittleFS");
-                }
-                tft.drawPixel(0, 0, 0); // Forces back communication with TFT, to avoid ghosting
-            }
-            drawn = true;
+    for (uint32_t start = millis(), t = 0; t < 1100; t = millis() - start) {
+        if (!custom) {
+            int w = 124 * t / 1100;
+            gfx::fill(58, 92, w, 3, c.accent);
+            gfx::fill(58 + w, 92, 124 - w, 3, c.panel);
         }
-#if !defined(LITE_VERSION)
-        if (!boot_img && (millis() - i > 2200) && (millis() - i) < 2700)
-            tft.drawRect(2 * tftWidth / 3, tftHeight / 2, 2, 2, bruceConfig.priColor);
-        if (!boot_img && (millis() - i > 2700) && (millis() - i) < 2900)
-            tft.fillRect(0, 45, tftWidth, tftHeight - 45, bruceConfig.bgColor);
-        if (!boot_img && (millis() - i > 2900) && (millis() - i) < 3400)
-            tft.drawXBitmap(
-                2 * tftWidth / 3 - 30,
-                5 + tftHeight / 2,
-                bruce_small_bits,
-                bruce_small_width,
-                bruce_small_height,
-                bruceConfig.bgColor,
-                bruceConfig.priColor
-            );
-        if (!boot_img && (millis() - i > 3400) && (millis() - i) < 3600) tft.fillScreen(bruceConfig.bgColor);
-        if (!boot_img && (millis() - i > 3600))
-            tft.drawXBitmap(
-                (tftWidth - 238) / 2,
-                (tftHeight - 133) / 2,
-                bits,
-                bits_width,
-                bits_height,
-                bruceConfig.bgColor,
-                bruceConfig.priColor
-            );
-#endif
-        if (check(AnyKeyPress)) // If any key or M5 key is pressed, it'll jump the boot screen
-        {
-            tft.fillScreen(bruceConfig.bgColor);
-            delay(10);
-            return;
-        }
+        if (check(AnyKeyPress)) break;
+        delay(15);
     }
-
-    // Clear splashscreen
-    tft.fillScreen(bruceConfig.bgColor);
 }
 
 /*********************************************************************
@@ -565,7 +507,7 @@ void setup() {
     bootguard::ready();
     if (!bruceConfig.instantBoot && !bootguard::failures()) {
         bootguard::stage("logo");
-        boot_screen_anim();
+        boot_screen();
         bootguard::stage("boot sound");
         startup_sound();
     }
@@ -614,7 +556,6 @@ void loop() {
         previousMillis = millis(); // ensure that will not dim screen when get back to menu
     }
 #endif
-    tft.fillScreen(bruceConfig.bgColor);
 
 #if defined(ENABLE_RAM_LOGGING)
     static bool ramLoggedFirstMenu = false;
@@ -639,7 +580,7 @@ void loop() {
         "██   ██ ██   ██ ██    ██ ██      ██      \n"
         "██████  ██   ██  ██████   ██████ ███████ \n"
         "                                         \n"
-        "         PREDATORY FIRMWARE\n\n"
+        "\n"
         "Tips: Connect to the WebUI for better experience\n"
         "      Add your network by sending: wifi add ssid password\n\n"
         "At your command:"

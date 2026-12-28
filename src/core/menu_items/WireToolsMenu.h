@@ -8,10 +8,7 @@ public:
     WireToolsMenu() : MenuItemInterface("Wire Tools") {}
 
     void optionsMenu(void);
-    void drawIcon(float scale);
 
-    bool hasTheme() { return bruceConfig.theme.wire; }
-    const String& themePath() override { return bruceConfig.theme.paths.wire; }
 };
 
 #endif

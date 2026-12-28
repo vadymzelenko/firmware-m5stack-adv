@@ -1,0 +1,327 @@
+{
+ "items": [
+  {
+   "g": "look",
+   "k": "style",
+   "t": "style",
+   "v": 1,
+   "n": [
+    [
+     "Amber",
+     "#ffa200",
+     "#000000"
+    ],
+    [
+     "Bruce Purple",
+     "#ad007b",
+     "#000000"
+    ],
+    [
+     "White",
+     "#ffffff",
+     "#000000"
+    ],
+    [
+     "Lime Green",
+     "#bdff00",
+     "#000000"
+    ],
+    [
+     "Dark Gray",
+     "#848284",
+     "#18141a"
+    ],
+    [
+     "Midnight Blue",
+     "#1920bd",
+     "#ffffff"
+    ]
+   ]
+  },
+  {
+   "g": "look",
+   "k": "accent",
+   "t": "color",
+   "v": "#ad007b"
+  },
+  {
+   "g": "look",
+   "k": "background",
+   "t": "color",
+   "v": "#000000"
+  },
+  {
+   "g": "look",
+   "k": "bright",
+   "t": "range",
+   "v": 100,
+   "min": 20,
+   "max": 100,
+   "step": 5,
+   "x": "%"
+  },
+  {
+   "g": "look",
+   "k": "dim",
+   "t": "range",
+   "v": 60,
+   "min": 0,
+   "max": 60,
+   "step": 10,
+   "x": "s"
+  },
+  {
+   "g": "look",
+   "k": "flip",
+   "t": "bool",
+   "v": false
+  },
+  {
+   "g": "led",
+   "k": "ledEffect",
+   "t": "choice",
+   "v": 0,
+   "x": "solid|breathe|cycle|wheel|chase|tail|rainbow|rainbowBreathe|disco|fire"
+  },
+  {
+   "g": "led",
+   "k": "ledColor",
+   "t": "color",
+   "v": "#964000"
+  },
+  {
+   "g": "led",
+   "k": "ledBright",
+   "t": "range",
+   "v": 50,
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "x": "%"
+  },
+  {
+   "g": "led",
+   "k": "ledSpeed",
+   "t": "range",
+   "v": 5,
+   "min": 1,
+   "max": 10,
+   "step": 1
+  },
+  {
+   "g": "led",
+   "k": "ledBlink",
+   "t": "bool",
+   "v": true
+  },
+  {
+   "g": "sound",
+   "k": "playerVolume",
+   "t": "range",
+   "v": 10,
+   "min": 0,
+   "max": 20,
+   "step": 1
+  },
+  {
+   "g": "sound",
+   "k": "lockAfter",
+   "t": "range",
+   "v": 15,
+   "min": 0,
+   "max": 120,
+   "step": 5,
+   "x": "s"
+  },
+  {
+   "g": "sound",
+   "k": "sounds",
+   "t": "bool",
+   "v": true
+  },
+  {
+   "g": "sound",
+   "k": "soundVolume",
+   "t": "range",
+   "v": 100,
+   "min": 0,
+   "max": 100,
+   "step": 5,
+   "x": "%"
+  },
+  {
+   "g": "time",
+   "k": "clock24",
+   "t": "bool",
+   "v": true
+  },
+  {
+   "g": "time",
+   "k": "ntp",
+   "t": "bool",
+   "v": true
+  },
+  {
+   "g": "time",
+   "k": "timezone",
+   "t": "range",
+   "v": 3,
+   "min": -12,
+   "max": 14,
+   "step": 0.25,
+   "x": "h"
+  },
+  {
+   "g": "time",
+   "k": "dst",
+   "t": "bool",
+   "v": false
+  },
+  {
+   "g": "wifi",
+   "k": "apName",
+   "t": "text",
+   "v": "BruceNet",
+   "min": 1,
+   "max": 32
+  },
+  {
+   "g": "wifi",
+   "k": "apPassword",
+   "t": "secret",
+   "min": 8,
+   "max": 63
+  },
+  {
+   "g": "wifi",
+   "k": "wifiStart",
+   "t": "bool",
+   "v": false
+  },
+  {
+   "g": "wifi",
+   "k": "networks",
+   "t": "forget",
+   "n": [
+    "Home <b>5G</b>",
+    "Office"
+   ]
+  },
+  {
+   "g": "apps",
+   "k": "apps",
+   "t": "toggles",
+   "n": [
+    [
+     "Music",
+     true
+    ],
+    [
+     "Files",
+     true
+    ],
+    [
+     "Notes",
+     true
+    ],
+    [
+     "Code",
+     true
+    ],
+    [
+     "Phone",
+     true
+    ],
+    [
+     "WiFi",
+     true
+    ],
+    [
+     "BLE",
+     true
+    ],
+    [
+     "RF",
+     true
+    ],
+    [
+     "FM",
+     false
+    ],
+    [
+     "IR",
+     true
+    ],
+    [
+     "JS Interpreter",
+     true
+    ],
+    [
+     "Clock",
+     true
+    ],
+    [
+     "Others",
+     true
+    ],
+    [
+     "Connect",
+     true
+    ],
+    [
+     "Wire Tools",
+     true
+    ]
+   ]
+  },
+  {
+   "g": "apps",
+   "k": "startupApp",
+   "t": "named",
+   "v": "",
+   "n": [
+    "",
+    "Brucegotchi",
+    "Clock",
+    "WebUI"
+   ]
+  },
+  {
+   "g": "system",
+   "k": "instantBoot",
+   "t": "bool",
+   "v": false
+  },
+  {
+   "g": "system",
+   "k": "bleName",
+   "t": "text",
+   "v": "Keyboard_a1",
+   "min": 1,
+   "max": 30
+  },
+  {
+   "g": "system",
+   "k": "usbLayout",
+   "t": "choice",
+   "v": 0,
+   "x": "=US International|Danish|German"
+  },
+  {
+   "g": "system",
+   "k": "usbDelay",
+   "t": "range",
+   "v": 10,
+   "min": 0,
+   "max": 500,
+   "step": 10,
+   "x": "ms"
+  },
+  {
+   "g": "system",
+   "k": "devMode",
+   "t": "bool",
+   "v": false
+  }
+ ]
+}

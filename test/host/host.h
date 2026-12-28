@@ -9,6 +9,10 @@
 extern std::string sdRoot;          // directory that plays the role of the card
 extern bool screenOn;
 extern bool radiosFreed;
+extern bool altHeld; // the Alt key is down
+extern std::string ranScript;
+extern plat::ScriptError scriptResult; // what the next script "ends" with, no text: fine
+extern bool realParser;
 extern std::map<std::string, std::string> nvs;
 
 // ---- fake audio

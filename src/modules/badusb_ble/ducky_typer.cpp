@@ -1,4 +1,5 @@
 #if !defined(LITE_VERSION)
+#include "modules/pocket/shell.h"
 #include "ducky_typer.h"
 #include "core/display.h"
 #include "core/mykeyboard.h"
@@ -1048,6 +1049,10 @@ void key_input_from_string(const String &text) {
 // ============================================================================
 
 void ducky_keyboard(HIDInterface *&hid, bool ble) {
+    struct Lock { // Alt + Tab belongs to the computer here
+        Lock() { shell::lockKeys(true); }
+        ~Lock() { shell::lockKeys(false); }
+    } lock;
     String _mymsg = "";
     keyStroke key;
     long debounce = millis();

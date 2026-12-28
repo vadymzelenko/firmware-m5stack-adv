@@ -1,4 +1,5 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
+#include "interpreter.h"
 #include "globals_js.h"
 #include "user_classes_js.h"
 
@@ -242,9 +243,7 @@ void run_timers(JSContext *ctx) {
                     ret = JS_Call(ctx, 0);
                     if (JS_IsException(ret)) {
                     fail:
-                        log_e("Error in run_timers");
-                        JSValue obj = JS_GetException(ctx);
-                        JS_PrintValueF(ctx, obj, JS_DUMP_LONG);
+                        js_fatal_error_handler(ctx);
                         return;
                     }
 
@@ -268,19 +267,19 @@ JSValue js_print(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
     JSValue v;
 
     for (i = 0; i < argc; i++) {
-        if (i != 0) putchar(' ');
+        if (i != 0) scriptOutput(" ", 1);
         v = argv[i];
         if (JS_IsString(ctx, v)) {
             JSCStringBuf buf;
             const char *str;
             size_t len;
             str = JS_ToCStringLen(ctx, &len, v, &buf);
-            fwrite(str, 1, (size_t)len, stdout);
+            scriptOutput(str, len);
         } else {
             JS_PrintValueF(ctx, argv[i], JS_DUMP_LONG);
         }
     }
-    putchar('\n');
+    scriptOutput("\n", 1);
     return JS_UNDEFINED;
 }
 

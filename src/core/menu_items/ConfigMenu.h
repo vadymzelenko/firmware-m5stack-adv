@@ -8,9 +8,6 @@ public:
     ConfigMenu() : MenuItemInterface("Config") {}
 
     void optionsMenu(void);
-    void drawIcon(float scale);
-    bool hasTheme() { return bruceConfig.theme.config; }
-    const String &themePath() override { return bruceConfig.theme.paths.config; }
 
 private:
     // Submenus

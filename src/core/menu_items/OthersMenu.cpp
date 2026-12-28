@@ -66,37 +66,3 @@ void OthersMenu::micMenu() {
 
     loopOptions(options, MENU_TYPE_SUBMENU, "Microphone");
 }
-
-void OthersMenu::drawIcon(float scale) {
-    clearIconArea();
-
-    // Dynamic radius calculation based on scale for responsive rendering
-    int radius = scale * 7;
-
-    // Center circle
-    tft.fillCircle(iconCenterX, iconCenterY, radius, bruceConfig.priColor);
-
-    // Concentric arcs - dynamically scaled for different screen sizes
-    tft.drawArc(
-        iconCenterX, iconCenterY, 2.5 * radius, 2 * radius, 0, 340, bruceConfig.priColor, bruceConfig.bgColor
-    );
-
-    tft.drawArc(
-        iconCenterX, iconCenterY, 3.5 * radius, 3 * radius, 20, 360, bruceConfig.priColor, bruceConfig.bgColor
-    );
-
-    tft.drawArc(
-        iconCenterX, iconCenterY, 4.5 * radius, 4 * radius, 0, 200, bruceConfig.priColor, bruceConfig.bgColor
-    );
-
-    tft.drawArc(
-        iconCenterX,
-        iconCenterY,
-        4.5 * radius,
-        4 * radius,
-        240,
-        360,
-        bruceConfig.priColor,
-        bruceConfig.bgColor
-    );
-}

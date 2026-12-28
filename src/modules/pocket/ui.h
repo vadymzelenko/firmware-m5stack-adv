@@ -26,6 +26,7 @@ struct Row {
     std::string right;  // short text aligned to the right edge
     char icon = 0;      // 'd' folder, 'f' file, 't' text, 'm' music, '>' playing, '+' action, 0 none
     bool marked = false;
+    bool dim = false; // cannot be chosen
 };
 
 // Virtual list: only the visible rows are ever requested, so it can show thousands of entries.
@@ -62,8 +63,12 @@ kbd::Event waitKey();
 int menu(const std::string &title, const std::vector<std::string> &items, int selected = 0);
 // Yes / no question, "No" is preselected. detail may be empty.
 bool confirm(const std::string &question, const std::string &detail, const char *yes);
+struct Input {
+    const char *allowed = nullptr; // nullptr: everything
+    bool mask = false;             // password: hidden until Tab is pressed
+};
 // Single line input with Cyrillic support. False when cancelled.
-bool prompt(const std::string &title, std::string &value, size_t maxBytes = 100);
+bool prompt(const std::string &title, std::string &value, size_t maxBytes = 100, const Input &rules = Input());
 // Message that stays until a key is pressed (timeoutMs = 0) or the time is over.
 void message(const std::string &text, uint32_t timeoutMs = 0);
 // Progress box, percent < 0 draws only the text. Returns false when Esc was pressed.

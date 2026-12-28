@@ -1,57 +1,40 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "helpers_js.h"
 #include "core/sd_functions.h"
+#include "interpreter.h"
 #include <globals.h>
 
 #include <math.h>
 #include <string.h>
 
 void print_errorMessage(const char *msg, const char *stackTrace) {
-    tft.fillScreen(bruceConfig.bgColor);
-    tft.setTextSize(FM);
-    tft.setTextColor(TFT_RED, bruceConfig.bgColor);
-    tft.drawCentreString("Error", tftWidth / 2, 10, 1);
-    tft.setTextColor(TFT_WHITE, bruceConfig.bgColor);
-    tft.setTextSize(FP);
-    tft.setCursor(0, 33);
-
-    tft.printf("%s\n%s\n", msg, stackTrace);
     Serial.printf("%s\n%s\n", msg, stackTrace);
-    Serial.flush();
-
+    if (scriptReport) {
+        scriptReport->failed = true;
+        scriptReport->error.text = msg;
+        return;
+    }
+    tft.fillScreen(bruceConfig.bgColor);
+    displayError(stackTrace && *stackTrace ? String(msg) + "\n" + stackTrace : String(msg));
     delay(500);
     while (!check(AnyKeyPress)) delay(50);
 }
 
 void js_fatal_error_handler(JSContext *ctx) {
-    JSValue obj;
-    JSCStringBuf sb;
-    obj = JS_GetException(ctx);
-
-    JSValue jsvMessage = JS_GetPropertyStr(ctx, obj, "message");
-    if (strcmp(JS_ToCString(ctx, jsvMessage, &sb), "Script exited") == 0) { return; }
-
-    tft.fillScreen(bruceConfig.bgColor);
-    tft.setTextSize(FM);
-    tft.setTextColor(TFT_RED, bruceConfig.bgColor);
-    tft.drawCentreString("Error", tftWidth / 2, 10, 1);
-    tft.setTextColor(TFT_WHITE, bruceConfig.bgColor);
-    tft.setTextSize(FP);
-    tft.setCursor(0, 33);
-
-    JSValue jsvStack = JS_GetPropertyStr(ctx, obj, "stack");
-    const char *stackTrace = NULL;
-    if (!JS_IsUndefined(jsvStack) && JS_IsString(ctx, jsvStack)) {
-        stackTrace = JS_ToCString(ctx, jsvStack, &sb);
-    } else {
-        /* fallback to exception's string representation */
-        stackTrace = JS_ToCString(ctx, obj, &sb);
+    js::ParseError e;
+    js::takeError(ctx, e);
+    if (e.text == "Script exited") return;
+    if (e.text == "interrupted") { // Esc
+        if (scriptReport) scriptReport->stopped = true;
+        return;
     }
-
-    JS_PrintValueF(ctx, obj, JS_DUMP_LONG);
-    const char *msg = JS_ToCString(ctx, obj, &sb);
-
-    print_errorMessage(msg != NULL ? msg : "JS Error", stackTrace);
+    Serial.printf("Script error, line %d: %s\n", e.line, e.text.c_str());
+    if (scriptReport) {
+        scriptReport->failed = true;
+        scriptReport->error = e;
+        return;
+    }
+    print_errorMessage(e.text.c_str(), e.line ? (String("line ") + e.line).c_str() : "");
 }
 
 bool JS_IsTypedArray(JSContext *ctx, JSValue val) {

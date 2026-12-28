@@ -50,7 +50,7 @@ void ConfigMenu::optionsMenu() {
         localOptions.push_back({"About", showDeviceInfo});
         localOptions.push_back({"Main Menu", []() {}});
 
-        int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Config");
+        int selected = loopOptions(localOptions, MENU_TYPE_SUBMENU, "Settings");
 
         // Exit to Main Menu only if user pressed Back
         if (selected == -1 || selected == localOptions.size() - 1) { return; }
@@ -68,9 +68,7 @@ void ConfigMenu::displayUIMenu() {
             {"Brightness",  [this]() { setBrightnessMenu(); }               },
             {"Dim Time",    [this]() { setDimmerTimeMenu(); }               },
             {"Orientation", [this]() { lambdaHelper(gsetRotation, true)(); }},
-            {"Menu Layout", [this]() { setMainMenuStyleMenu(); }            },
             {"UI Color",    [this]() { setUIColor(); }                      },
-            {"UI Theme",    [this]() { setTheme(); }                        },
 #if defined(HAS_RESISTIVE_TOUCH)
             {"Calibrate Touch", []() { calibrateTouch(); }                  },
 #endif
@@ -176,7 +174,6 @@ void ConfigMenu::systemMenu() {
             {"Startup App",                                                         [this]() { setStartupApp(); }        },
             {"Hide/Show Apps",                                                      [this]() { mainMenu.hideAppsMenu(); }},
             {"Clock",                                                               [this]() { setClock(); }             },
-            {String("Keyboard Language: ") + bruceConfig.keyboardLang,              [this]() { setKeyboardLanguage(); }  },
             {"Advanced",                                                            [this]() { advancedMenu(); }         },
             {"Back",                                                                []() {}                              },
         };
@@ -364,35 +361,3 @@ void ConfigMenu::switchToUARTSerial() {
 **  Function: drawIcon
 **  Draw config gear icon
 **********************************************************************/
-void ConfigMenu::drawIcon(float scale) {
-    clearIconArea();
-    int radius = scale * 9;
-
-    // Draw 6 gear teeth segments
-    for (int i = 0; i < 6; i++) {
-        tft.drawArc(
-            iconCenterX,
-            iconCenterY,
-            3.5 * radius,
-            2 * radius,
-            15 + 60 * i,
-            45 + 60 * i,
-            bruceConfig.priColor,
-            bruceConfig.bgColor,
-            true
-        );
-    }
-
-    // Draw inner circle
-    tft.drawArc(
-        iconCenterX,
-        iconCenterY,
-        2.5 * radius,
-        radius,
-        0,
-        360,
-        bruceConfig.priColor,
-        bruceConfig.bgColor,
-        false
-    );
-}

@@ -1,10 +1,8 @@
 #include "player.h"
-#include "audio_engine.h"
 #include "fsops.h"
-#include "logic/click_detector.h"
-#include "logic/play_queue.h"
 #include "logic/utf8.h"
-#include "playlist.h"
+#include "music.h"
+#include "shell.h"
 #include "ui.h"
 #include <algorithm>
 #include <cstdio>
@@ -12,18 +10,14 @@
 
 using namespace gfx;
 
+int playerLockSeconds() {
+    std::string s = plat::loadString("lockAfter");
+    return s.empty() ? 15 : atoi(s.c_str());
+}
+void setPlayerLockSeconds(int seconds) { plat::saveString("lockAfter", std::to_string(seconds)); }
+
 namespace {
 
-constexpr uint32_t LOCK_AFTER_MS = 15000;
-constexpr uint32_t SAVE_EVERY_MS = 30000;
-constexpr uint32_t MAX_FAILURES = 10;
-
-struct Saved {
-    uint8_t version = 1;
-    uint8_t volume = 10;
-    uint32_t positionMs = 0;
-    PlayQueue::State queue;
-};
 
 std::string clockText(uint32_t ms) {
     char b[16];
@@ -33,6 +27,7 @@ std::string clockText(uint32_t ms) {
     return b;
 }
 
+// The screen of the player. The music itself lives in music.cpp and goes on without it.
 class Player {
 public:
     void run(const std::string &startWith);
@@ -40,22 +35,11 @@ public:
 private:
     enum class Screen { Now, Library };
 
-    // ---- playback
-    bool openLibrary(bool force);
-    void playCurrent(uint32_t fromMs, bool paused);
-    void togglePause();
-    void skip(bool forward);
-    void seekBy(int32_t ms);
-    void changeVolume(int by);
-    void cycleMode();
-    void service(); // everything that must go on whatever is on the screen
-    void save(bool withTrack);
-
-    // ---- lock
+    bool lockDue() const { return _lockAfterMs && millis() - _lastKey > _lockAfterMs; }
     void lock();
     void unlock();
 
-    // ---- drawing
+    void refresh(); // whatever has changed since the last call
     void drawNow();
     void drawProgress(bool force);
     void drawControls();
@@ -66,140 +50,49 @@ private:
         ui::clearBody();
         drawNow();
     }
+    void showLibrary() {
+        _screen = Screen::Library;
+        _view->selected = music::now().index;
+        drawLibrary();
+    }
     void redraw() { _screen == Screen::Now ? drawNow() : drawLibrary(); }
     void onNowKey(const kbd::Event &ev);
     void onLibraryKey(const kbd::Event &ev);
     void find(bool again);
+    void rescan();
     void help();
+    void idle() {
+        plat::keepAwake(); // the player has its own idea of when the screen goes dark
+        _lastKey = millis();
+    }
 
-    Playlist _list;
-    PlayQueue _queue;
-    std::string _path; // of the current track, relative
     std::unique_ptr<ui::List> _view;
     std::string _needle;
-    ClickDetector _g0;
     Screen _screen = Screen::Now;
-    bool _quit = false, _locked = false, _dirty = false;
-    bool _covered = false; // a dialog is open, do not draw over it
-    int _volume = 10;
-    uint32_t _failures = 0, _lastKey = 0, _lastSave = 0, _shownSecond = 0;
+    bool _quit = false, _locked = false;
+    const uint32_t _lockAfterMs = playerLockSeconds() * 1000;
+    uint32_t _lastKey = 0, _shownSecond = 0, _shownChanges = 0;
     audio::State _shownState = audio::State::Idle;
 };
 
-// ---------------------------------------------------------------- playback
+const char *problem(music::Start s) {
+    switch (s) {
+        case music::Start::NoTracks: return "No MP3 files yet. Copy music to the /music folder";
+        case music::Start::CannotRead: return "Cannot read the music folder. Check the SD card";
+        case music::Start::NoMemory: return "Not enough memory for the player. Restart the device";
+        default: return nullptr;
+    }
+}
 
-bool Player::openLibrary(bool force) {
+music::Start withProgress(const std::function<music::Start(const Playlist::Progress &)> &job) {
     ui::progressReset();
     clear(colors().bg);
     ui::header("Music");
-    auto progress = [](const char *stage, uint32_t n) { return ui::progress(stage, std::to_string(n) + " tracks", -1); };
-    std::string root = std::string(plat::SD_ROOT) + "/music";
-    Playlist::Status st = _list.open(root, force, progress);
+    music::Start r = job([](const char *stage, uint32_t n) { return ui::progress(stage, std::to_string(n) + " tracks", -1); });
     ui::progressReset();
     clear(colors().bg);
-    switch (st) {
-        case Playlist::Status::Ok: return true;
-        case Playlist::Status::Empty: ui::message("No MP3 files yet. Copy music to the /music folder"); break;
-        case Playlist::Status::Error: ui::message("Cannot read the music folder. Check the SD card"); break;
-        case Playlist::Status::Cancelled: break;
-    }
-    return false;
-}
-
-void Player::playCurrent(uint32_t fromMs, bool paused) {
-    _path = _list.path(_queue.track());
-    audio::play(fsops::join(std::string(plat::SD_ROOT) + "/music", _path), fromMs, paused);
-    _dirty = true;
-    if (_locked || _covered) return;
-    if (_screen == Screen::Now) drawNow();
-    else if (_view) _view->draw();
-}
-
-void Player::togglePause() {
-    audio::State s = audio::status().state;
-    if (s == audio::State::Playing) {
-        audio::pause(true);
-        save(false);
-    } else if (s == audio::State::Paused) audio::pause(false);
-    else {
-        _failures = 0;
-        playCurrent(0, false);
-    }
-}
-
-void Player::skip(bool forward) {
-    _failures = 0;
-    if (forward) _queue.next(plat::random32());
-    else _queue.previous();
-    playCurrent(0, false);
-}
-
-void Player::seekBy(int32_t ms) {
-    audio::Status s = audio::status();
-    if (!s.durationMs) return;
-    int64_t to = (int64_t)s.positionMs + ms;
-    if (to >= s.durationMs) return skip(true);
-    audio::seek(to < 0 ? 0 : (uint32_t)to);
-}
-
-void Player::changeVolume(int by) {
-    int v = std::max(0, std::min(audio::VOLUME_STEPS, _volume + by));
-    if (v == _volume) return;
-    _volume = v;
-    audio::setVolume(v);
-    _dirty = true;
-    if (_screen == Screen::Now) drawVolume();
-}
-
-void Player::cycleMode() {
-    PlayMode m = _queue.mode() == PlayMode::Order     ? PlayMode::Shuffle
-                 : _queue.mode() == PlayMode::Shuffle ? PlayMode::RepeatOne
-                                                      : PlayMode::Order;
-    _queue.setMode(m, plat::random32());
-    _dirty = true;
-    if (_screen == Screen::Now) drawControls();
-}
-
-void Player::save(bool withTrack) {
-    Saved s;
-    s.volume = _volume;
-    s.queue = _queue.state();
-    s.positionMs = audio::status().positionMs;
-    plat::saveBlob("player", &s, sizeof(s));
-    if (withTrack) plat::saveString("track", _path);
-    _dirty = false;
-    _lastSave = millis();
-}
-
-void Player::service() {
-    plat::keepAwake(); // the player has its own idea of when the screen goes dark
-
-    audio::Status s = audio::status();
-    if (s.state == audio::State::Ended) {
-        _failures = 0;
-        _queue.advance(plat::random32());
-        playCurrent(0, false);
-    } else if (s.state == audio::State::Failed && _failures < std::min(MAX_FAILURES, _list.count())) {
-        _failures++; // damaged file: try the next one, but do not run through a whole broken card
-        _queue.next(plat::random32());
-        playCurrent(0, false);
-    } else if (s.state == audio::State::Failed) {
-        if (!_locked && !_covered) ui::footer("Cannot play these files. Check the card");
-    } else if (s.state == audio::State::Playing && s.positionMs > 3000) _failures = 0;
-
-    switch (_g0.update(kbd::g0Down(), millis())) {
-        case Click::Single: togglePause(); break;
-        case Click::Double: skip(true); break;
-        case Click::Hold: skip(false); break;
-        default: break;
-    }
-
-    uint32_t now = millis();
-    static std::string savedPath;
-    if (_dirty && now - _lastSave > 2000) {
-        save(_path != savedPath);
-        savedPath = _path;
-    } else if (s.state == audio::State::Playing && now - _lastSave > SAVE_EVERY_MS) save(false);
+    if (const char *p = problem(r)) ui::message(p);
+    return r;
 }
 
 // ---------------------------------------------------------------- pocket mode
@@ -212,19 +105,17 @@ void Player::lock() {
     centered(84, "Side button: 1 click play / pause", S, c.dim, c.bg);
     centered(96, "2 clicks next, hold previous", S, c.dim, c.bg);
     _locked = true;
-    uint32_t until = millis() + 1200;
-    while ((int32_t)(millis() - until) < 0) {
-        service();
-        delay(20);
-    }
+    shell::lockKeys(true);
+    delay(1200);
     plat::screen(false);
-    save(true);
+    music::save();
     kbd::flush();
 }
 
 void Player::unlock() {
     _locked = false;
-    _lastKey = millis();
+    shell::lockKeys(false);
+    idle();
     clear(colors().bg);
     redraw();
     plat::screen(true);
@@ -232,15 +123,26 @@ void Player::unlock() {
 
 // ---------------------------------------------------------------- drawing
 
+void Player::refresh() {
+    music::Now n = music::now();
+    if (n.changes != _shownChanges) redraw();
+    else if (_screen == Screen::Now) drawProgress(false);
+    else _view->animate();
+}
+
 void Player::drawNow() {
     Colors c = colors();
+    music::Now n = music::now();
+    _shownChanges = n.changes;
     char right[32];
     int bat = plat::batteryPercent();
-    if (bat >= 0) snprintf(right, sizeof(right), "%u/%u  %d%%", (unsigned)_queue.track() + 1, (unsigned)_list.count(), bat);
-    else snprintf(right, sizeof(right), "%u/%u", (unsigned)_queue.track() + 1, (unsigned)_list.count());
+    if (bat >= 0) snprintf(right, sizeof(right), "%u/%u  %d%%", (unsigned)n.index + 1, (unsigned)n.count, bat);
+    else snprintf(right, sizeof(right), "%u/%u", (unsigned)n.index + 1, (unsigned)n.count);
     ui::header("Music", right);
 
-    std::string title = Playlist::title(_path);
+    const std::string path = music::path();
+    std::string title = Playlist::title(path);
+    shell::opened("music", title);
     auto lines = ui::wrap(title, 25, 1);
     lines.resize(1);
     size_t rest = title.find_first_not_of(' ', lines[0].size());
@@ -250,18 +152,21 @@ void Player::drawNow() {
         fill(0, 22 + i * 14, 6, 14, c.bg);
         text(6, 22 + i * 14, lines[i].c_str(), 25, M, c.text, c.bg);
     }
-    text(6, 52, ui::ellipsis(Playlist::folder(_path), 38).c_str(), 38, S, c.dim, c.bg);
+    text(6, 52, ui::ellipsis(Playlist::folder(path), 38).c_str(), 38, S, c.dim, c.bg);
     drawProgress(true);
     drawControls();
-    ui::footer("; . volume  , / track  L list  H help");
+    if (n.broken) ui::footer("Cannot play these files. Check the card");
+    else ui::footer("; . volume  , / track  L list  H help");
 }
 
 void Player::drawProgress(bool force) {
     audio::Status s = audio::status();
     uint32_t second = s.positionMs / 1000;
+    bool broken = s.state == audio::State::Failed && _shownState != s.state && music::now().broken;
     if (s.state != _shownState) {
         _shownState = s.state;
         if (!force) drawControls();
+        if (broken) ui::footer("Cannot play these files. Check the card");
     } else if (!force && second == _shownSecond) return;
     _shownSecond = second;
     Colors c = colors();
@@ -279,7 +184,8 @@ void Player::drawProgress(bool force) {
 
 void Player::drawControls() {
     Colors c = colors();
-    audio::State s = audio::status().state;
+    music::Now n = music::now();
+    audio::State s = n.audio.state;
     const int cx = W / 2, cy = 105;
     // previous / play / next
     circleFill(cx, cy, 14, c.accent);
@@ -293,26 +199,29 @@ void Player::drawControls() {
     fill(cx + 26, cy - 6, 2, 13, c.text);
     // mode
     static const char *names[] = {"In order", "Shuffle", "Repeat 1"};
-    bool special = _queue.mode() != PlayMode::Order;
+    bool special = n.mode != PlayMode::Order;
     label(6, cy - 10, "M mode", S, c.dim, c.bg);
-    text(6, cy, names[(int)_queue.mode()], 9, M, special ? c.accent : c.text, c.bg);
+    text(6, cy, names[(int)n.mode], 9, M, special ? c.accent : c.text, c.bg);
     drawVolume();
 }
 
 void Player::drawVolume() {
     Colors c = colors();
     char b[24];
-    snprintf(b, sizeof(b), "Volume %3d%%", _volume * 100 / audio::VOLUME_STEPS);
+    int volume = music::now().volume;
+    snprintf(b, sizeof(b), "Volume %3d%%", volume * 100 / audio::VOLUME_STEPS);
     label(W - 6 - 11 * 6, 95, b, S, c.dim, c.bg);
     for (int i = 0; i < 10; i++) {
-        int h = 3 + i, on = _volume >= (i + 1) * 2 ? 2 : _volume * 1 >= i * 2 + 1 ? 1 : 0;
+        int h = 3 + i, on = volume >= (i + 1) * 2 ? 2 : volume >= i * 2 + 1 ? 1 : 0;
         uint16_t col = on == 2 ? c.accent : on == 1 ? blend(c.panel, c.accent, 128) : c.panel;
         fill(W - 6 - 60 + i * 6, 118 - h, 4, h, col);
     }
 }
 
 void Player::drawLibrary() {
-    ui::header("Library", std::to_string(_list.count()) + " tracks");
+    music::Now n = music::now();
+    _shownChanges = n.changes;
+    ui::header("Library", std::to_string(n.count) + " tracks");
     _view->draw();
     ui::footer("Enter=play  F=find  R=rescan  Esc=back");
 }
@@ -322,13 +231,14 @@ void Player::help() {
         "Space, Enter  play / pause",
         ",  /          previous / next track",
         ";  .          volume",
-        "[  ]          back / forward 10 s",
+        "[ ]           back / forward 10 s",
         "M             order, shuffle, repeat",
         "L             library",
         "Fn + Space    lock and unlock",
         "Side button   1 click play / pause",
         "              2 clicks next, hold prev",
-        "Esc           stop and exit",
+        "Esc           desktop, music goes on",
+        "X             stop and close",
     };
     Colors c = colors();
     ui::header("Player keys");
@@ -345,41 +255,30 @@ void Player::help() {
 void Player::onNowKey(const kbd::Event &ev) {
     bool repeat = ev.has(kbd::REPEAT);
     switch (ev.nav()) {
-        case kbd::Up: changeVolume(+1); break;
-        case kbd::Down: changeVolume(-1); break;
+        case kbd::Up: music::changeVolume(+1); break;
+        case kbd::Down: music::changeVolume(-1); break;
         case kbd::Left:
-            if (!repeat) skip(false);
+            if (!repeat) music::skip(false);
             break;
         case kbd::Right:
-            if (!repeat) skip(true);
+            if (!repeat) music::skip(true);
             break;
-        case kbd::Enter: togglePause(); break;
+        case kbd::Enter: music::toggle(); break;
         case kbd::Esc: _quit = true; break;
-        case kbd::Tab:
-            _screen = Screen::Library;
-            _view->selected = _queue.track();
-            drawLibrary();
-            break;
+        case kbd::Tab: showLibrary(); break;
         case kbd::Char:
-            switch (ev.base) {
-                case ' ':
-                    if (!repeat) togglePause();
-                    break;
-                case '[': seekBy(-10000); break;
-                case ']': seekBy(10000); break;
-                case 'm':
-                    if (!repeat) cycleMode();
-                    break;
-                case 'l':
-                    _screen = Screen::Library;
-                    _view->selected = _queue.track();
-                    drawLibrary();
-                    break;
-                case 'h':
-                    help();
-                    redraw();
-                    break;
-                default: break;
+            if (ev.base == '[') music::seekBy(-10000);
+            else if (ev.base == ']') music::seekBy(10000);
+            else if (repeat) break;
+            else if (ev.base == ' ') music::toggle();
+            else if (ev.base == 'm') music::cycleMode();
+            else if (ev.base == 'l') showLibrary();
+            else if (ev.base == 'x') {
+                music::stop();
+                _quit = true;
+            } else if (ev.base == 'h') {
+                help();
+                redraw();
             }
             break;
         default: break;
@@ -391,51 +290,40 @@ void Player::find(bool again) {
         bool ok = ui::prompt("Find a track", _needle, 60);
         if (!ok || _needle.empty()) return drawLibrary();
     }
-    int32_t i = _list.search(_needle, _view->selected + (again ? 1 : 0));
+    int32_t i = music::find(_needle, _view->selected + (again ? 1 : 0));
     if (i >= 0) _view->selected = i;
     drawLibrary();
     if (i < 0) ui::footer("Nothing found");
     else ui::footer("N=next match  Enter=play  Esc=back");
 }
 
+void Player::rescan() {
+    if (withProgress([](const Playlist::Progress &p) { return music::rescan(p); }) != music::Start::Ok) {
+        music::stop();
+        _quit = true;
+        return;
+    }
+    _view->setCount(music::now().count);
+    showLibrary();
+}
+
 void Player::onLibraryKey(const kbd::Event &ev) {
     if (_view->handle(ev)) return;
     switch (ev.code) {
         case kbd::Enter:
-            _failures = 0;
-            _queue.select(_view->selected, plat::random32());
-            _screen = Screen::Now;
-            ui::clearBody();
-            playCurrent(0, false);
+            music::select(_view->selected);
+            showNow();
             break;
         case kbd::Esc:
         case kbd::Tab:
-        case kbd::Backspace:
-            showNow();
-            break;
+        case kbd::Backspace: showNow(); break;
         case kbd::Char:
+            if (ev.has(kbd::REPEAT)) break;
             if (ev.base == 'f') find(false);
             else if (ev.base == 'n') find(true);
-            else if (ev.base == ' ') togglePause();
+            else if (ev.base == ' ') music::toggle();
             else if (ev.base == 'l') showNow();
-            else if (ev.base == 'r') {
-                audio::pause(true);
-                uint32_t at = audio::status().positionMs;
-                std::string path = _path;
-                if (!openLibrary(true)) {
-                    _quit = true;
-                    break;
-                }
-                int32_t i = _list.indexOf(path);
-                PlayMode mode = _queue.mode();
-                _queue.begin(_list.count(), plat::random32());
-                _queue.select(i < 0 ? 0 : i, 0);
-                _queue.setMode(mode, plat::random32());
-                _view->setCount(_list.count());
-                _view->selected = _queue.track();
-                playCurrent(i < 0 ? 0 : at, true);
-                drawLibrary();
-            }
+            else if (ev.base == 'r') rescan();
             break;
         default: break;
     }
@@ -445,74 +333,54 @@ void Player::run(const std::string &startWith) {
     kbd::Capture capture;
     clear(colors().bg);
     ui::header("Music");
-    centered(60, "Loading...", M, colors().text, colors().bg);
-    plat::freeForAudio();
+    if (!music::active()) centered(60, "Loading...", M, colors().text, colors().bg);
     if (!plat::sdReady()) {
         ui::message("Insert an SD card");
         return;
     }
-    if (!openLibrary(false)) return;
-    if (!audio::begin()) {
-        ui::message("Not enough memory for the player. Restart the device");
-        return;
-    }
+    if (music::active()) music::start(startWith, nullptr);
+    else if (withProgress([&](const Playlist::Progress &p) { return music::start(startWith, p); }) != music::Start::Ok) return;
 
-    Saved saved;
-    if (!plat::loadBlob("player", &saved, sizeof(saved)) || saved.version != 1) saved = Saved();
-    _volume = std::min<int>(saved.volume, audio::VOLUME_STEPS);
-    audio::setVolume(_volume);
-
-    std::string wanted = startWith.empty() ? plat::loadString("track") : startWith;
-    bool resumed = _queue.restore(saved.queue, _list.count()) && _list.path(_queue.track()) == wanted;
-    if (!resumed) { // the library has changed or another track was chosen
-        _queue.begin(_list.count(), plat::random32());
-        int32_t i = wanted.empty() ? -1 : _list.indexOf(wanted);
-        _queue.select(i < 0 ? 0 : i, 0);
-        if (saved.queue.mode <= PlayMode::RepeatOne) _queue.setMode(saved.queue.mode, plat::random32());
-        resumed = i >= 0;
-    }
-    _view.reset(new ui::List(_list.count(), [this](size_t i, ui::Row &row) {
-        row.text = Playlist::title(_list.path(i));
-        row.marked = i == _queue.track();
+    _view.reset(new ui::List(music::now().count, [](size_t i, ui::Row &row) {
+        row.text = Playlist::title(music::pathOf(i));
+        row.marked = i == music::now().index;
         row.icon = row.marked ? '>' : 'm';
     }));
-    _lastKey = _lastSave = millis();
     ui::onWait = [this]() {
-        _covered = true;
-        service();
-        _covered = false;
-        return millis() - _lastKey > LOCK_AFTER_MS;
+        plat::keepAwake();
+        return lockDue();
     };
-    if (kbd::g0Down()) _g0.ignoreCurrentPress();
-
-    if (startWith.empty()) playCurrent(resumed ? saved.positionMs : 0, true); // continue, but never blare out unasked
-    else playCurrent(0, false);
+    if (kbd::g0Down()) music::ignoreButton();
+    idle();
+    drawNow();
 
     while (!_quit) {
         kbd::Event ev;
         bool got = kbd::read(ev, 20);
-        service();
+        plat::keepAwake();
         if (_locked) {
             if (got && ev.base == ' ' && ev.has(kbd::FN)) unlock();
             continue;
         }
+        if (got && ev.code == kbd::Leave) break;
         if (got) {
-            _lastKey = millis();
+            idle();
             if (ev.base == ' ' && ev.has(kbd::FN)) {
                 if (!ev.has(kbd::REPEAT)) lock();
                 continue;
             }
             if (_screen == Screen::Now) onNowKey(ev);
             else onLibraryKey(ev);
-            _lastKey = millis();
+            idle();
         }
-        if (_screen == Screen::Now) drawProgress(false);
-        else _view->animate();
-        if (millis() - _lastKey > LOCK_AFTER_MS) lock();
+        if (_quit) break;
+        refresh();
+        if (lockDue()) lock();
     }
     ui::onWait = nullptr;
-    save(true);
-    audio::end();
+    // Leaving the screen keeps the music. Paused and closed with Esc: give the memory back.
+    if (_quit && music::active() && music::now().audio.state != audio::State::Playing) music::stop();
+    if (!music::active()) shell::closed("music");
 }
 
 } // namespace

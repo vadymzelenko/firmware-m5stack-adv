@@ -98,10 +98,27 @@ const mock = require('./mock');
   await pg.click('[data-tab=screen]'); await pg.waitForTimeout(400); await pg.click('[data-nav=down]'); await shot('screen');
   await pg.click('[data-tab=system]'); await pg.waitForSelector('#info .job'); await shot('system');
   assert(dev.state.commands.includes('nav down'));
+  // Settings
+  await pg.click('[data-tab=settings]'); await pg.waitForSelector('#groups .card');
+  assert.equal(await pg.$$eval('#groups .card', a => a.length), 7);
+  assert(!/undefined/.test(await pg.textContent('#groups')), 'a label is missing');
+  await shot('settings');
+  if (shots) await pg.screenshot({path: `${shots}/web-settings-all.png`, fullPage: true});
+  const last = () => dev.state.set[dev.state.set.length - 1], sent = n => { const e = Date.now() + 3000; return (async () => { while (dev.state.set.length < n) { assert(Date.now() < e, 'nothing was sent'); await pg.waitForTimeout(20); } })(); };
+  await pg.click('.styles button:nth-child(3)'); await sent(1); assert.deepEqual(last(), ['style', '2']);
+  await pg.waitForSelector('.styles button:nth-child(3)[aria-pressed=true]');
+  await pg.fill('[aria-label="Яркость экрана"]', '60'); await sent(2); assert.deepEqual(last(), ['bright', '60']);
+  await pg.click('[aria-label="24-часовой формат"]'); await sent(3); assert.deepEqual(last(), ['clock24', '0']);
+  await pg.selectOption('[aria-label="Эффект"]', {label: 'Огонь'}); await sent(4); assert.deepEqual(last(), ['ledEffect', '9']);
+  await pg.click('[aria-label="Заметки"]'); await sent(5); assert.deepEqual(last(), ['apps', '-Notes']);
+  await pg.fill('[aria-label="Пароль точки доступа"]', 'short'); await pg.press('[aria-label="Пароль точки доступа"]', 'Tab'); await sent(6);
+  await pg.waitForFunction(() => /8 characters/.test(document.querySelector('#toast').textContent));
+  await pg.click('#phonetime'); await sent(7); assert.equal(last()[0], 'now'); assert(Math.abs(last()[1] - Date.now() / 1000) < 15 * 3600);
+  await pg.click('text=Забыть >> nth=0'); await pg.click('#sheet .danger'); await sent(8); assert.equal(last()[0], 'networks');
   // Nothing sticks out sideways, even on a narrow phone
   for (const width of [320, 390, 1000]) {
     await pg.setViewportSize({width, height: 700});
-    for (const tab of ['files', 'notes', 'screen', 'system']) {
+    for (const tab of ['files', 'notes', 'screen', 'settings', 'system']) {
       await pg.click(`[data-tab=${tab}]`);
       assert(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${tab} overflows at ${width}`);
     }

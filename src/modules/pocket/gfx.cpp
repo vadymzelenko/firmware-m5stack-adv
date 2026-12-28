@@ -1,7 +1,9 @@
 #include "gfx.h"
 #include "logic/utf8.h"
 #include <Fonts/unicode5x7.h>
+#include <cmath>
 #include <cstdlib>
+#include <cstring>
 
 #ifdef POCKET_HOST
 #include "host_gfx.h"
@@ -70,7 +72,16 @@ static void pushRow(int x, int y, int w, int h, const uint16_t *px) {
         for (int i = 0; i < w; i++) hostPixel(x + i, y + j, swap16(px[j * w + i]));
 }
 static void remoteText(int, int, const char *, Size, uint16_t, uint16_t) {}
-Colors colors() { return {0x0000, 0xFFFF, 0x8C71, 0xFD20, 0x2104, 0x0000}; }
+static void finish(Colors &c) {
+    c.soft = blend(c.bg, c.accent, 46);
+    c.line = blend(c.bg, c.text, 64);
+    c.bad = 0xF9A6;
+}
+Colors colors() {
+    Colors c{0x0000, 0xFFFF, 0x8C71, 0xFD20, 0x2104, 0x0000, 0, 0, 0};
+    finish(c);
+    return c;
+}
 #else
 void clear(uint16_t color) { tft.fillScreen(color); }
 void fill(int x, int y, int w, int h, uint16_t color) {
@@ -103,18 +114,58 @@ Colors colors() {
     c.dim = blend(c.bg, c.text, 140);
     c.panel = blend(c.bg, c.text, 32);
     c.onAccent = luma(c.accent) > 3150 ? 0x0000 : 0xFFFF;
+    c.soft = blend(c.bg, c.accent, 46);
+    c.line = blend(c.bg, c.text, 64);
+    c.bad = 0xF9A6;
     return c;
 }
 #endif
 
+void pixels(int x, int y, int w, const uint16_t *colors) {
+    uint16_t row[W];
+    for (int i = 0; i < w; i++) row[i] = swap16(colors[i]);
+    pushRow(x, y, w, 1, row);
+}
+
+void box(int x, int y, int w, int h, int r, uint16_t inside, uint16_t outline, uint16_t outside) {
+    // Middle part first, then the rows with corners
+    fill(x, y + r, 1, h - 2 * r, outline);
+    fill(x + w - 1, y + r, 1, h - 2 * r, outline);
+    fill(x + 1, y + r, w - 2, h - 2 * r, inside);
+    uint16_t row[W];
+    for (int j = 0; j < r; j++) {
+        for (int i = 0; i < w; i++) row[i] = j ? inside : outline;
+        for (int i = 0; i < r; i++) {
+            float dx = r - i - 0.5f, dy = r - j - 0.5f, d = sqrtf(dx * dx + dy * dy);
+            float in = r - 0.5f - d;    // > 0.5: well inside of the outline
+            float out = d - (r - 0.5f); // > 0.5: well outside
+            auto part = [](float v) { return (uint8_t)(std::min(1.0f, std::max(0.0f, v)) * 255); };
+            uint16_t c = in > 0 ? blend(outline, inside, part(in)) : blend(outline, outside, part(out));
+            row[i] = row[w - 1 - i] = c;
+        }
+        pixels(x, y + j, w, row);
+        pixels(x, y + h - 1 - j, w, row);
+    }
+}
+
 void textMarked(int x, int y, const char *s, int cells, Size size, uint16_t fg, uint16_t bg, int from, int to) {
+    uint16_t colors[W / 6];
+    std::fill(colors, colors + W / 6, fg);
+    textCells(x, y, s, cells, size, colors, bg, from, to);
+}
+
+void textCells(int x, int y, const char *s, int cells, Size size, const uint16_t *fg, uint16_t bg, int from, int to) {
     const int cw = cellW(size), ch = cellH(size);
     if (x < 0 || cells < 1) return;
     if (x + cells * cw > W) cells = (W - x) / cw;
     if (cells < 1) return;
 
-    uint16_t lut[5];
-    for (int i = 0; i < 5; i++) lut[i] = swap16(i == 0 ? bg : i == 4 ? fg : blend(bg, fg, i * 64));
+    uint16_t lut[5], lutColor = 0;
+    auto setColor = [&](uint16_t c) {
+        lutColor = c;
+        for (int i = 0; i < 5; i++) lut[i] = swap16(i == 0 ? bg : i == 4 ? c : blend(bg, c, i * 64));
+    };
+    setColor(fg[0]);
 
     const uint8_t *glyphs[W / 6];
     size_t len = strlen(s), i = 0;
@@ -127,6 +178,7 @@ void textMarked(int x, int y, const char *s, int cells, Size size, uint16_t fg, 
     for (int py = 0; py < ch; py += rep) {
         uint16_t *p = row;
         for (int c = 0; c < cells; c++) {
+            if (fg[c] != lutColor) setColor(fg[c]);
             bool inv = c >= from && c < to;
             for (int px = 0; px < cw; px++) {
                 uint8_t v = coverage(glyphs[c], px, py, size);
@@ -136,7 +188,7 @@ void textMarked(int x, int y, const char *s, int cells, Size size, uint16_t fg, 
         if (rep == 2) memcpy(row + w, row, w * sizeof(uint16_t));
         pushRow(x, y + py, w, rep, row);
     }
-    remoteText(x, y, s, size, fg, bg);
+    remoteText(x, y, s, size, fg[0], bg);
 }
 
 void text(int x, int y, const char *s, int cells, Size size, uint16_t fg, uint16_t bg) {
