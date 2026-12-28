@@ -431,6 +431,20 @@ static void testDesktop(const std::string &sd) {
     run(firmware, "desktop");
 }
 
+static void testConsole() {
+    shotLater("code-output.png");
+    key(Esc);
+    run([] { ui::consolePage("558\n", "The script has ended   any key = back"); }, "console");
+    std::string text;
+    for (int i = 1; i <= 60; i++) text += "line " + std::to_string(i) + (i % 10 ? "\n" : " is much longer than the screen, so it goes on below\n");
+    for (int i = 0; i < 5; i++) ch(';');
+    key(Left);
+    shotLater("code-output-long.png");
+    ch('.');
+    key(Esc);
+    run([text] { ui::consolePage(text, ""); }, "long console");
+}
+
 static void testCode(const std::string &sd) {
     std::string f = sd + "/scripts/t.js";
     write(f, "");
@@ -465,6 +479,8 @@ static void testCode(const std::string &sd) {
     typeText("var a = 1;\nif (a) {");
     key(Enter);
     typeText("a = b;");
+    key(Esc, CTRL); // types `
+    key(Backspace);
     ch('s', CTRL);
     at([f] { CHECK_EQ(read(f), std::string("var a = 1;\nif (a) {\n  a = b;\n}")); });
     ch('e', CTRL); // jumps to the unknown name
@@ -538,6 +554,7 @@ int main(int, char **argv) {
     testEditorKeys(sd);
     testFilesApp(sd);
     testPlayer(sd);
+    testConsole();
     testCode(sd);
     testDesktop(sd);
     testPhoneScreen();

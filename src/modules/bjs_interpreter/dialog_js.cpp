@@ -1,5 +1,6 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "dialog_js.h"
+#include "interpreter.h"
 #include "core/scrollableTextArea.h"
 
 #include "helpers_js.h"
@@ -11,6 +12,7 @@ typedef struct {
 } TextViewerData;
 
 JSValue native_dialogMessage(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     const char *leftButton = NULL;
     const char *centerButton = NULL;
     const char *rightButton = NULL;
@@ -48,6 +50,7 @@ JSValue native_dialogMessage(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_dialogInfo(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     JSCStringBuf sb;
     const char *s = JS_ToCString(ctx, argv[0], &sb);
@@ -58,6 +61,7 @@ JSValue native_dialogInfo(JSContext *ctx, JSValue *this_val, int argc, JSValue *
 }
 
 JSValue native_dialogSuccess(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     JSCStringBuf sb;
     const char *s = JS_ToCString(ctx, argv[0], &sb);
@@ -68,6 +72,7 @@ JSValue native_dialogSuccess(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_dialogWarning(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     JSCStringBuf sb;
     const char *s = JS_ToCString(ctx, argv[0], &sb);
@@ -78,6 +83,7 @@ JSValue native_dialogWarning(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_dialogError(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     JSCStringBuf sb;
     const char *s = JS_ToCString(ctx, argv[0], &sb);
@@ -88,6 +94,7 @@ JSValue native_dialogError(JSContext *ctx, JSValue *this_val, int argc, JSValue 
 }
 
 JSValue native_dialogPickFile(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     String r = "";
     String filepath = "/";
     String extension = "*";
@@ -112,6 +119,7 @@ JSValue native_dialogPickFile(JSContext *ctx, JSValue *this_val, int argc, JSVal
 }
 
 JSValue native_dialogChoice(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     // usage: dialogChoice(choices : string[] | [key: string, value: string][] | {[key: string]: string})
     // returns: string or empty string
     const char *result = "";
@@ -177,6 +185,7 @@ JSValue native_dialogChoice(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_dialogViewFile(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     JSCStringBuf sb;
     const char *path = JS_ToCString(ctx, argv[0], &sb);
@@ -190,6 +199,7 @@ JSValue native_dialogViewFile(JSContext *ctx, JSValue *this_val, int argc, JSVal
 }
 
 JSValue native_dialogViewText(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_UNDEFINED;
     tft.drawRoundRect(5, 5, tftWidth - 10, tftHeight - 10, 5, bruceConfig.priColor);
     uint8_t padY = 10;
@@ -222,6 +232,7 @@ static ScrollableTextArea *getAreaPointer(JSContext *ctx, JSValue obj) {
 }
 
 JSValue native_dialogCreateTextViewerDraw(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     area->draw(true);
@@ -229,6 +240,7 @@ JSValue native_dialogCreateTextViewerDraw(JSContext *ctx, JSValue *this_val, int
 }
 
 JSValue native_dialogCreateTextViewerScrollUp(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     area->scrollUp();
@@ -236,6 +248,7 @@ JSValue native_dialogCreateTextViewerScrollUp(JSContext *ctx, JSValue *this_val,
 }
 
 JSValue native_dialogCreateTextViewerScrollDown(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     area->scrollDown();
@@ -244,6 +257,7 @@ JSValue native_dialogCreateTextViewerScrollDown(JSContext *ctx, JSValue *this_va
 
 JSValue
 native_dialogCreateTextViewerScrollToLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     int ln = 0;
@@ -253,6 +267,7 @@ native_dialogCreateTextViewerScrollToLine(JSContext *ctx, JSValue *this_val, int
 }
 
 JSValue native_dialogCreateTextViewerGetLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     int ln = 0;
@@ -261,6 +276,7 @@ JSValue native_dialogCreateTextViewerGetLine(JSContext *ctx, JSValue *this_val, 
 }
 
 JSValue native_dialogCreateTextViewerGetMaxLines(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     return JS_NewInt32(ctx, area->getMaxLines());
@@ -268,6 +284,7 @@ JSValue native_dialogCreateTextViewerGetMaxLines(JSContext *ctx, JSValue *this_v
 
 JSValue
 native_dialogCreateTextViewerGetVisibleText(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     String visibleText;
@@ -278,6 +295,7 @@ native_dialogCreateTextViewerGetVisibleText(JSContext *ctx, JSValue *this_val, i
 }
 
 JSValue native_dialogCreateTextViewerClear(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     area->clear();
@@ -285,6 +303,7 @@ JSValue native_dialogCreateTextViewerClear(JSContext *ctx, JSValue *this_val, in
 }
 
 JSValue native_dialogCreateTextViewerFromString(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     ScrollableTextArea *area = getAreaPointer(ctx, *this_val);
     if (area == NULL) return JS_ThrowTypeError(ctx, "TextViewer: does not exist");
     if (argc > 0 && JS_IsString(ctx, argv[0])) {
@@ -296,6 +315,7 @@ JSValue native_dialogCreateTextViewerFromString(JSContext *ctx, JSValue *this_va
 }
 
 JSValue native_dialogCreateTextViewerClose(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     JSValue obj = JS_UNDEFINED;
     if (argc > 0 && JS_IsObject(ctx, argv[0])) {
         obj = argv[0];
@@ -314,6 +334,7 @@ JSValue native_dialogCreateTextViewerClose(JSContext *ctx, JSValue *this_val, in
 }
 
 JSValue native_dialogCreateTextViewer(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc < 1 || !JS_IsString(ctx, argv[0])) return JS_ThrowTypeError(ctx, "TextViewer requires text");
 
     uint8_t fontSize = 1;
@@ -383,6 +404,7 @@ JSValue native_dialogCreateTextViewer(JSContext *ctx, JSValue *this_val, int arg
 }
 
 JSValue native_drawStatusBar(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     drawStatusBar();
 
     return JS_UNDEFINED;

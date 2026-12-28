@@ -50,7 +50,7 @@ void RFMenu::configMenu() {
         {"RF RX Pin", lambdaHelper(gsetRfRxPin, true)},
         {"RF Module", setRFModuleMenu},
         {"RF Frequency", setRFFreqMenu},
-        {"Back", [this]() { optionsMenu(); }},
+        {"Back", []() {}},
     };
 
     loopOptions(options, MENU_TYPE_SUBMENU, "RF Config");

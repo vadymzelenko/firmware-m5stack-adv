@@ -215,6 +215,7 @@ void ARPScanner::setup() {
     }
 
 ScanHostMenu:
+    options.clear();
     if (hostslist_eth.empty()) {
         tft.println("No hosts found");
         delay(2000);
@@ -229,10 +230,10 @@ ScanHostMenu:
     }
     addOptionToMainMenu();
 
-    loopOptions(options);
+    const bool back = loopOptions(options) < 0; // Esc
     options.clear();
 
-    if (!returnToMenu) goto ScanHostMenu;
+    if (!back && !returnToMenu) goto ScanHostMenu;
     hostslist_eth.clear();
 }
 

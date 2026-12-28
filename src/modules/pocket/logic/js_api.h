@@ -13,12 +13,13 @@ constexpr const char *GLOBALS =
      "display Error eval(..) EvalError exit() exports Float32Array Float64Array Function gc() Gif "
      "globalThis gpio i2c Infinity Int16Array Int32Array Int8Array InternalError ir isFinite(x) "
      "isNaN(x) JSON keyboard led load(path) Math menu mic NaN notification now() Number Object "
-     "parse_int(text) parseFloat(text) parseInt(text) performance random(min,max) RangeError "
-     "ReferenceError RegExp require(name) runtime serial setInterval(fn,ms) setTimeout(fn,ms) Sprite "
-     "storage String subghz SyntaxError TextViewer to_hex_string(x) to_lower_case(..) to_string(x) "
-     "to_upper_case(..) TypeError uart Uint16Array Uint32Array Uint8Array Uint8ClampedArray undefined "
-     "URIError wifi BRUCE_VERSION BRUCE_PRICOLOR BRUCE_SECCOLOR BRUCE_BGCOLOR __filepath __dirpath "
-     "HIGH LOW INPUT OUTPUT PULLUP INPUT_PULLUP PULLDOWN INPUT_PULLDOWN arguments";
+     "parse_int(text) parseFloat(text) parseInt(text) performance print(value) random(min,max) "
+     "RangeError ReferenceError RegExp require(name) runtime serial setInterval(fn,ms) "
+     "setTimeout(fn,ms) Sprite storage String subghz SyntaxError TextViewer to_hex_string(x) "
+     "to_lower_case(..) to_string(x) to_upper_case(..) TypeError uart Uint16Array Uint32Array "
+     "Uint8Array Uint8ClampedArray undefined URIError wifi BRUCE_VERSION BRUCE_PRICOLOR "
+     "BRUCE_SECCOLOR BRUCE_BGCOLOR __filepath __dirpath HIGH LOW INPUT OUTPUT PULLUP INPUT_PULLUP "
+     "PULLDOWN INPUT_PULLDOWN arguments";
 
 // Methods of strings, arrays, numbers and sprites, offered when the type is not known
 constexpr const char *VALUE_MEMBERS =
@@ -57,7 +58,7 @@ constexpr Module MODULES[] = {
     {"JSON",
      "parse(text) stringify(value)"},
     {"console",
-     "log(value)"},
+     "debug(value) error(value) info(value) log(value) warn(value)"},
     {"performance",
      "now()"},
     {"exports",
@@ -122,7 +123,7 @@ constexpr Module MODULES[] = {
     {"led",
      "blink(ms) off() setBrightness(n) setColor(r,g,b)"},
     {"menu",
-     "displayMessage(..) printSubtitle(..) printTitle(..) show(items,title) showMainBorder(..) "
+     "displayMessage(..) printSubtitle(..) printTitle(..) show(title,items) showMainBorder(..) "
      "showMainBorderWithTitle(..)"},
     {"Sprite",
      ""},

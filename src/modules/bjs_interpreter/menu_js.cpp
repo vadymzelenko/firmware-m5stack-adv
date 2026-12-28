@@ -1,8 +1,10 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "menu_js.h"
+#include "interpreter.h"
 #include "core/display.h"
 
 JSValue native_menuShow(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     // usage: menu.show(title_string, options_array_of_strings)
     // returns: selected index (0-based), or -1 if user pressed back
     //
@@ -61,6 +63,7 @@ JSValue native_menuShow(JSContext *ctx, JSValue *this_val, int argc, JSValue *ar
 }
 
 JSValue native_menuShowMainBorder(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     bool clear = true;
     if (argc > 0 && JS_IsBool(argv[0])) {
         clear = JS_ToBool(ctx, argv[0]);
@@ -70,6 +73,7 @@ JSValue native_menuShowMainBorder(JSContext *ctx, JSValue *this_val, int argc, J
 }
 
 JSValue native_menuShowMainBorderWithTitle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     const char *title = "";
     JSCStringBuf title_buf;
     if (argc > 0 && JS_IsString(ctx, argv[0])) {
@@ -80,6 +84,7 @@ JSValue native_menuShowMainBorderWithTitle(JSContext *ctx, JSValue *this_val, in
 }
 
 JSValue native_menuPrintTitle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     const char *title = "";
     JSCStringBuf title_buf;
     if (argc > 0 && JS_IsString(ctx, argv[0])) {
@@ -90,6 +95,7 @@ JSValue native_menuPrintTitle(JSContext *ctx, JSValue *this_val, int argc, JSVal
 }
 
 JSValue native_menuPrintSubtitle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     const char *text = "";
     JSCStringBuf text_buf;
     if (argc > 0 && JS_IsString(ctx, argv[0])) {
@@ -100,6 +106,7 @@ JSValue native_menuPrintSubtitle(JSContext *ctx, JSValue *this_val, int argc, JS
 }
 
 JSValue native_menuDisplayMessage(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     const char *msg = "";
     JSCStringBuf msg_buf;
     if (argc > 0 && JS_IsString(ctx, argv[0])) {

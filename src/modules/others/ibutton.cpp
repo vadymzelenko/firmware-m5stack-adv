@@ -423,9 +423,9 @@ void setiButtonPinMenu() {
         String label = "GPIO " + String(i);
         options.push_back({label.c_str(), [i, &sel]() { sel = (gpio_num_t)i; }});
     }
-    loopOptions(options, bruceConfigPins.iButton + 1);
+    const bool chosen = loopOptions(options, bruceConfigPins.iButton + 1) >= 0;
     options.clear();
-    bruceConfigPins.setiButtonPin(sel);
+    if (chosen) bruceConfigPins.setiButtonPin(sel);
 }
 
 #endif

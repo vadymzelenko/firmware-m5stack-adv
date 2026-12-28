@@ -626,8 +626,7 @@ static void addFileActions(FS &fs, const String &filepath, bool &exit) {
     if (filepath.endsWith(".bjs") || filepath.endsWith(".js")) {
         options.insert(options.begin(), {"JS Script Run", [&]() {
                                              delay(200);
-                                             run_bjs_script_headless(fs, filepath);
-                                             exit = true;
+                                             run_bjs_script_and_wait(fs, filepath);
                                          }});
     }
 #endif

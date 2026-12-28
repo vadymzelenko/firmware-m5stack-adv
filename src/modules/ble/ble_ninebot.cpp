@@ -190,9 +190,9 @@ void BLENinebot::loop() {
         bool returnToMenu = false;
         deviceSelection.push_back({"Scan again", [&]() { returnToMenu = false; }});
         deviceSelection.push_back({"Desktop", [&]() { returnToMenu = true; }});
-        loopOptions(deviceSelection);
+        const int chosen = loopOptions(deviceSelection);
 
-        if (returnToMenu) return;
+        if (chosen < 0 || returnToMenu) return;
 
         pBLEScan->clearResults();
     }

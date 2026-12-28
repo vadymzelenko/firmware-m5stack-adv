@@ -166,16 +166,16 @@ void shark_loop() {
 
         if (score == 99) {
             displaySuccess("So...");
-            while (!check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
+            while (!check(SelPress) && !check(EscPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
             while (check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); } // debounce
             displaySuccess("you just found");
-            while (!check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
+            while (!check(SelPress) && !check(EscPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
             while (check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); } // debounce
             displayInfo("hidden credits!");
-            while (!check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
+            while (!check(SelPress) && !check(EscPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
             while (check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); } // debounce
             displayInfo("main devs:");
-            while (!check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
+            while (!check(SelPress) && !check(EscPress)) { vTaskDelay(pdMS_TO_TICKS(1)); }
             while (check(SelPress)) { vTaskDelay(pdMS_TO_TICKS(1)); } // debounce
             options = {
                 {"Pirata",       [=]() { displayError("github.com/bmorcelli", true); }   },

@@ -79,8 +79,16 @@ void MainMenu::launch(const Entry &e) {
     }
     kbd::Release release; // the other apps use the classic input
     gfx::clear(gfx::colors().bg);
-    menuTitle = e.name;
-    e.item->optionsMenu();
+    menuTrace = MenuTrace();
+    const auto item = static_cast<void *>(e.item);
+    const bool stays = item != &clockMenu && item != &configMenu && item != &phoneMenu; // these find back themselves
+    do { // a tool that has ended leads back to the menu it was started from
+        menuTitle = e.name;
+        returnToMenu = false;
+        menuTrace.start = menuTrace.last;
+        menuTrace.last = -2;
+        e.item->optionsMenu();
+    } while (stays && menuTrace.last >= 0 && !menuTrace.desktop && !shell::leaving() && interpreter_state <= 0);
 }
 
 /*********************************************************************

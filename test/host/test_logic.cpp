@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cstring>
+#include "modules/pocket/logic/js_lang.h"
 // Unit tests of the hardware independent parts.
 #include "host.h"
 #include "modules/pocket/fsops.h"
@@ -320,7 +323,43 @@ static void testTyping() {
     ui::cyrillic = false;
 }
 
+static std::string translated(const std::string &s) {
+    std::string out;
+    return js::translate(s.data(), s.size(), out) ? out : "(same)";
+}
+static void testModernJs() {
+    CHECK_EQ(translated("var a = 1; // let `x` => 2\nconsole.log(\"let\");"), std::string("(same)"));
+    CHECK_EQ(translated("let a = 1;"), std::string("var a = 1;"));
+    CHECK_EQ(translated("a.map(x => x * 2);"), std::string("a.map(function(x ){return ( x * 2)});"));
+    CHECK_EQ(translated("let f = (a, b) => { return a; }"), std::string("var f = function(a, b)  { return a; }"));
+    CHECK_EQ(translated("`a${b}\"`"), std::string("(\"a\"+(b)+\"\\\"\")"));
+    const char *const good[] = {
+        "let n = 2;\nconst add = a => b => a + b\nconsole.log(`sum ${add(n)(3)} ${n > 1 ? `many ${n}` : \"one\"}`);",
+        "const o = () => ({ a: 1, f: (x) => x + 1 });\nconsole.error(o().f(2));",
+        "for (let i of [1, 2]) {\n  let q = i;\n  setTimeout(() => console.log(q), 10);\n}",
+        "let t = `two\nlines`;\nprint(t);",
+    };
+    for (const char *s : good) {
+        std::string text = s, out = translated(text);
+        CHECK_EQ(std::count(out.begin(), out.end(), '\n'), std::count(text.begin(), text.end(), '\n')); // errors keep their line
+        plat::ScriptError e;
+        bool failed = plat::checkScript(text.c_str(), text.size(), e);
+        CHECK_EQ(failed ? e.text : std::string(), std::string());
+        auto issues = js::lint(text.data(), text.size());
+        CHECK_EQ(issues.empty() ? std::string() : issues[0].text, std::string());
+    }
+    // Cut anywhere, also inside of quotes and holes: nothing may be read past the end (run under ASan)
+    for (const char *s : good)
+        for (size_t n = 0; n <= strlen(s); n++) {
+            std::vector<char> part(s, s + n);
+            std::string out;
+            js::translate(part.data(), n, out);
+            js::lint(part.data(), n);
+        }
+}
+
 int main(int, char **argv) {
+    testModernJs();
     std::string root = argv[1];
     testUtf8();
     testShuffle();

@@ -48,13 +48,10 @@ int handleSpecialKeys(uint8_t row, uint8_t col, bool pressed);
 void mapRawKeyToPhysical(uint8_t rawValue, uint8_t &row, uint8_t &col);
 
 char getKeyChar(uint8_t row, uint8_t col) {
-    char keyVal;
-    if (shift_key_pressed ^ caps_lock) {
-        keyVal = _key_value_map[row][col].value_second;
-    } else {
-        keyVal = _key_value_map[row][col].value_first;
-    }
-    return keyVal;
+    const KeyValue_t &key = _key_value_map[row][col];
+    // Caps Lock is for letters only: Esc (`) and the arrows (; , . /) must keep working
+    const bool letter = key.value_first >= 'a' && key.value_first <= 'z';
+    return shift_key_pressed != (caps_lock && letter) ? key.value_second : key.value_first;
 }
 
 int handleSpecialKeys(uint8_t row, uint8_t col, bool pressed) {
@@ -537,7 +534,7 @@ void InputHandler(void) {
         UpPress = upPulse;
         DownPress = downPulse;
         if (!SelPress) SelPress = sel || selPulse;
-        EscPress = esc || escPulse;
+        if (!EscPress) EscPress = esc || escPulse;
         tm = now;
     } else {
         static bool altUsed = false; // one action for one press

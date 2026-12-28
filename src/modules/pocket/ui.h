@@ -84,4 +84,8 @@ std::string fileSize(uint64_t bytes);
 std::string ellipsis(const std::string &s, size_t cells);
 std::vector<std::string> wrap(const std::string &s, size_t cells, size_t maxLines);
 
+// What a script printed: the last lines, or a page that scrolls until another key is pressed.
+void console(const std::string &text, const char *hints);
+void consolePage(const std::string &text, const char *hints);
+
 } // namespace ui

@@ -658,8 +658,7 @@ AGAIN:
     };
     addOptionToMainMenu();
 
-    loopOptions(options);
-    if (!returnToMenu) goto AGAIN;
+    if (loopOptions(options) >= 0 && !returnToMenu) goto AGAIN;
 }
 
 void target_atk(const String &tssid, const String &mac, uint8_t channel) {
@@ -789,7 +788,7 @@ void beaconSpamList(const char list[]) {
         }
 
         i += j;
-        if (EscPress) break;
+        if (check(EscPress)) break;
     }
 }
 
@@ -818,7 +817,7 @@ void beaconSpamSingle(String baseSSID) {
             counter = 1;
             nextChannel();
         }
-        if (EscPress) break;
+        if (check(EscPress)) break;
     }
 }
 

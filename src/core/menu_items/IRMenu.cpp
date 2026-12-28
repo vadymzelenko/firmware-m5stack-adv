@@ -39,7 +39,7 @@ void IRMenu::configMenu() {
         {"Ir TX Pin", lambdaHelper(gsetIrTxPin, true)},
         {"Ir RX Pin", lambdaHelper(gsetIrRxPin, true)},
         {"Ir TX Repeats", setIrTxRepeats},
-        {"Back", [this]() { optionsMenu(); }},
+        {"Back", []() {}},
     };
 
     loopOptions(options, MENU_TYPE_SUBMENU, "IR Config");

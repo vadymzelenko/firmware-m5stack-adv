@@ -63,7 +63,7 @@ void selectRecentIrMenu() {
             sendIRCommand(selected_code);
             selected_code = NULL;
         }
-        if (check(EscPress) || exit) break;
+        if (idx < 0 || exit) break;
         vTaskDelay(pdMS_TO_TICKS(1));
     }
     options.clear();
@@ -263,7 +263,7 @@ void otherIRcodes() {
             {"Menu",       [&]() { exit = true; }     },
         };
 
-        loopOptions(options);
+        if (loopOptions(options) < 0 && !returnToMenu) continue; // Esc: back to the files
 
         if (exit) return;
 

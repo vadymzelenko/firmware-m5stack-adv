@@ -4,6 +4,7 @@
 #include "core/kbd_events.h"
 #include "core/utils.h"
 #include "modules/pocket/gfx.h"
+#include "modules/pocket/logic/js_lang.h"
 #include "modules/pocket/music.h"
 #include "modules/pocket/plat.h"
 #include "modules/pocket/shell.h"
@@ -11,12 +12,49 @@
 
 ScriptReport *scriptReport = nullptr;
 
+static volatile bool draws = false, readsKeys = false, gotEsc = false;
+static bool consoleOld = false; // there is output the screen does not show yet
+static uint32_t consoleAt = 0;
+
+void scriptDraws() {
+    if (draws) return;
+    draws = true;
+    if (consoleAt) tft.fillScreen(TFT_BLACK); // the console was there
+}
+void scriptReadsKeys() { readsKeys = true; }
+void scriptGotEsc() { gotEsc = true; }
+
+static void showConsole(bool now) {
+    if (!consoleOld || draws || !scriptReport || shell::leaving() || interpreter_state <= 0) return;
+    if (!now && millis() - consoleAt < 150) return; // a loop that prints a lot must not wait for the screen
+    ui::console(scriptReport->output, "Running...   Esc = stop");
+    consoleOld = false;
+    consoleAt = millis();
+}
+
 void scriptOutput(const char *text, size_t size) {
     fwrite(text, 1, size, stdout);
     if (!scriptReport) return;
     std::string &out = scriptReport->output;
     out.append(text, size);
-    if (out.size() > 1200) out.erase(0, out.size() - 800);
+    if (out.size() > 4000) { // keep the end, from the start of a line
+        size_t cut = out.find('\n', out.size() - 3000);
+        out.erase(0, cut == std::string::npos ? out.size() - 3000 : cut + 1);
+    }
+    consoleOld = true;
+    gotEsc = false; // there is something to read after it
+    if (size && text[size - 1] == '\n') showConsole(false);
+}
+
+bool scriptWait(uint32_t ms) {
+    if (consoleOld && ms >= 20) showConsole(true);
+    const uint32_t start = millis();
+    while (true) {
+        if (interpreter_state > 0 && (shell::leaving() || (!readsKeys && check(EscPress)))) return false;
+        const uint32_t passed = millis() - start;
+        if (passed >= ms || interpreter_state < 0) return true;
+        vTaskDelay(pdMS_TO_TICKS(min<uint32_t>(ms - passed, 20)));
+    }
 }
 static void js_log_func(void *opaque, const void *buf, size_t buf_len) { scriptOutput((const char *)buf, buf_len); }
 
@@ -55,6 +93,26 @@ void interpreterHandler(void *pvParameters) {
     }
 
     while (interpreter_state != 2) { vTaskDelay(pdMS_TO_TICKS(10)); }
+
+    draws = readsKeys = gotEsc = consoleOld = false;
+    consoleAt = 0;
+    // let, => and `text` for the engine, see js::translate
+    if (!JS_IsBytecode((const uint8_t *)script, scriptSize) && ESP.getMaxAllocHeap() > 2 * scriptSize + 4096) {
+        std::string modern;
+        if (js::translate(script, scriptSize, modern)) {
+            free(script);
+            script = (char *)malloc(modern.size() + 1);
+            if (script) {
+                scriptSize = modern.size();
+                memcpy(script, modern.c_str(), scriptSize + 1);
+            }
+        }
+        if (!script) {
+            print_errorMessage("Not enough memory for the script");
+            stopInterpreterTask();
+            return;
+        }
+    }
 
     tft.fillScreen(TFT_BLACK);
 #if defined(HAS_TOUCH)
@@ -203,12 +261,12 @@ void run_bjs_script() {
             {"SD Card",  [&]() { fs = &SD; }      },
             {"LittleFS", [&]() { fs = &LittleFS; }},
         };
-        loopOptions(options);
+        if (loopOptions(options) < 0) return;
     }
     filename = loopSD(*fs, true, "BJS|JS|BIN");
     vTaskDelay(pdMS_TO_TICKS(200));
     if (filename == "") { return; }
-    run_bjs_script_headless(*fs, filename);
+    run_bjs_script_and_wait(*fs, filename);
 }
 
 bool run_bjs_script_headless(char *code) {
@@ -246,6 +304,11 @@ bool run_bjs_script_headless(FS &fs, const String &filename) {
 
 bool plat::checkScript(const char *text, size_t size, ScriptError &error) {
     // Only what is free without squeezing the rest of the system. Too long scripts are not checked.
+    std::string modern;
+    if (ESP.getMaxAllocHeap() > size + size / 8 + 24000 && js::translate(text, size, modern)) {
+        text = modern.c_str();
+        size = modern.size();
+    }
     size_t block = ESP.getMaxAllocHeap(), arena = min<size_t>(32768, block > 12000 ? block - 12000 : 0) & ~7u;
     if (arena < 12000) return false;
     std::unique_ptr<uint8_t[]> memory(new (std::nothrow) uint8_t[arena]);
@@ -260,6 +323,8 @@ bool plat::checkScript(const char *text, size_t size, ScriptError &error) {
 
 bool plat::runScript(const std::string &path, ScriptError &error) {
     ScriptReport report;
+    uint32_t started;
+    bool background;
     {
         kbd::Release release; // scripts read the classic flags
         const bool sd = path.compare(0, 4, "/sd/") == 0;
@@ -282,9 +347,11 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
             for (const char *word : {"wifi", "ble", "audio", "mic", "subghz", "badusb"}) alone |= strstr(script, word) != nullptr;
             if (alone) music::stop();
         }
+        started = millis();
         interpreter_state = 2;
         while (interpreter_state > 0) delay(10);
         if (interpreter_state == -1) interpreterTaskHandler = NULL;
+        background = interpreter_state == 0;
         returnToMenu = false;
         scriptReport = nullptr;
     }
@@ -292,23 +359,35 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
         error.line = report.error.line;
         error.column = report.error.column;
         error.text = report.error.text;
+        if (report.output.empty() || shell::leaving()) return true;
+        report.output += "\n" + (error.line ? "Line " + std::to_string(error.line) + ": " : "Error: ") + error.text;
+        kbd::Capture capture;
+        ui::consolePage(report.output, "The script has failed   any key = back");
         return true;
     }
-    // Ended by itself: the result stays on the screen until a key is pressed
-    if (report.stopped || shell::leaving() || millis() - previousMillis < 500) return false;
-    const gfx::Colors c = gfx::colors();
-    if (!report.output.empty()) {
-        gfx::clear(c.bg);
-        ui::header("Output");
-        auto lines = ui::wrap(report.output, 39, 100);
-        const size_t shown = 11, from = lines.size() > shown ? lines.size() - shown : 0;
-        for (size_t i = from; i < lines.size(); i++)
-            gfx::label(3, ui::BODY_Y + 3 + (i - from) * 9, lines[i].c_str(), gfx::S, c.text, c.bg);
-    }
-    ui::footer("The script has ended   any key = back");
+    if (report.stopped || gotEsc || background || shell::leaving()) return false;
+    // A key was pressed right before the end: that is how the script was closed. The key that started it
+    // does not count.
+    const uint32_t key = previousMillis;
+    if (millis() - key < 500 && (int32_t)(key - started) > 600) return false;
     kbd::Capture capture;
-    ui::waitKey();
+    const char *hints = "The script has ended   any key = back";
+    if (draws) { // the picture stays until a key is pressed
+        ui::footer(hints);
+        kbd::Event ev = ui::waitKey();
+        if (report.output.empty() || ev.code == kbd::Esc || ev.code == kbd::Leave) return false;
+    }
+    if (report.output.empty()) report.output = "The script printed nothing.\n\nconsole.log(2 + 3) shows a result here.";
+    ui::consolePage(report.output, hints);
     return false;
+}
+
+void run_bjs_script_and_wait(FS &fs, const String &filename) {
+    plat::ScriptError error;
+    const std::string path = std::string(&fs == (FS *)&SD ? "/sd" : "/littlefs") + filename.c_str();
+    returnToMenu = false;
+    if (!plat::runScript(path, error)) return;
+    displayError((error.line ? "Line " + String(error.line) + ": " : String()) + error.text.c_str(), true);
 }
 
 String getScriptsFolder(FS *&fs) {
@@ -389,7 +468,7 @@ getScriptsOptionsList(const String &currentPath, bool saveStartupScript, int rem
                                    bruceConfig.saveFile();
                                } else {
                                    Serial.printf("Running script: %s\n", fullPath.c_str());
-                                   run_bjs_script_headless(*fs, fullPath);
+                                   run_bjs_script_and_wait(*fs, fullPath);
                                }
                            }});
         }

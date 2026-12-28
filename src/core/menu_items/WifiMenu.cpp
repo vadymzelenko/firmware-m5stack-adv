@@ -157,6 +157,6 @@ void WifiMenu::configMenu() {
 
         wifiOptions.push_back(opt);
     }
-    wifiOptions.push_back({"Back", [this]() { optionsMenu(); }});
+    wifiOptions.push_back({"Back", []() {}});
     loopOptions(wifiOptions, MENU_TYPE_SUBMENU, "WiFi Config");
 }

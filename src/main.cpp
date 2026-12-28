@@ -85,8 +85,12 @@ keyStroke KeyStroke;
 volatile int32_t RotaryNetSteps = 0;
 
 TaskHandle_t xHandle;
+volatile bool keepEsc = false;
+
 void __attribute__((weak)) taskInputHandler(void *parameter) {
+    constexpr uint32_t ESC_KEPT_MS = 2500;
     auto timer = millis();
+    uint32_t escAt = 0;
     while (true) {
         checkPowerSaveTime();
         // Sometimes this task run 2 or more times before looptask,
@@ -96,12 +100,14 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
         if (!AnyKeyPress || millis() - timer > 75) {
             // Held across the whole update so consumers never observe a half-written state
             inputLock();
+            const bool unread = EscPress && keepEsc && millis() - escAt < ESC_KEPT_MS && !kbd::capturing();
             NextPress = false;
             PrevPress = false;
             UpPress = false;
             DownPress = false;
             SelPress = false;
-            EscPress = false;
+            // Not even for a moment: an app that looks right now would miss it
+            if (!unread) EscPress = false;
             AnyKeyPress = false;
             SerialCmdPress = false;
             NextPagePress = false;
@@ -110,9 +116,15 @@ void __attribute__((weak)) taskInputHandler(void *parameter) {
             touchPoint.Clear();
             checkAndRecoverSysI2CBus();
             InputHandler();
+            if (unread) AnyKeyPress = true;
+            else {
+                keepEsc = EscPress;
+                escAt = millis();
+            }
             if (shell::leaving() && !kbd::capturing()) {
                 // Alt + Tab in a classic app: it sees Esc until it is back at the desktop
                 returnToMenu = true;
+                keepEsc = false;
                 EscPress = AnyKeyPress = (millis() / 60) & 1;
             }
             inputUnlock();

@@ -162,6 +162,14 @@ void padprintln(unsigned long long n, int base = DEC, int16_t padx = 1);
 void padprintln(double n, int digits, int16_t padx = 1);
 
 // loopOptions will now return the last index used in the function
+// What happened in the outermost menu, so that Esc in a tool leads back to the menu it was started from
+struct MenuTrace {
+    int last = -2;        // chosen entry, -1 Esc, -2 no menu was shown
+    int start = -1;       // the entry to begin with
+    bool desktop = false; // "Desktop" was chosen somewhere
+};
+extern MenuTrace menuTrace;
+
 int loopOptions(
     std::vector<Option> &options, uint8_t menuType, const char *subText, int index = 0,
     bool interpreter = false, bool letterShortcuts = false, uint16_t pageJumpSize = 0

@@ -106,10 +106,9 @@ bool wakeUpScreen() {
         vTaskDelay(pdMS_TO_TICKS(200));
         return true;
     } else if (dimmer) {
+        // The picture was still visible, so the key is meant for what is on the screen
         dimmer = false;
         getBrightness();
-        vTaskDelay(pdMS_TO_TICKS(200));
-        return true;
     }
     return false;
 }
@@ -467,7 +466,32 @@ void padprintln(double n, int digits, int16_t padx) {
 **  Function: loopOptions
 **  Where you choose among the options in menu. Returns the index of the chosen option, -1 for Esc.
 **********************************************************************/
+MenuTrace menuTrace;
+
+static int runOptions(
+    std::vector<Option> &options, uint8_t menuType, const char *subText, int index, bool interpreter,
+    bool letterShortcuts, uint16_t pageJumpSize
+);
+
 int loopOptions(
+    std::vector<Option> &options, uint8_t menuType, const char *subText, int index, bool interpreter,
+    bool letterShortcuts, uint16_t pageJumpSize
+) {
+    static int depth = 0;
+    const bool outer = depth == 0;
+    if (outer && menuTrace.start >= 0) {
+        index = menuTrace.start;
+        menuTrace.start = -1;
+    }
+    depth++;
+    const int chosen =
+        runOptions(options, menuType, subText, index, interpreter, letterShortcuts, pageJumpSize);
+    depth--;
+    if (outer) menuTrace.last = chosen;
+    return chosen;
+}
+
+static int runOptions(
     std::vector<Option> &options, uint8_t menuType, const char *subText, int index, bool interpreter,
     bool letterShortcuts, uint16_t pageJumpSize
 ) {
@@ -552,6 +576,7 @@ int loopOptions(
             Serial.println("Selected: " + String(options[chosen].label));
             const String parent = menuTitle;
             menuTitle = options[chosen].label;
+            if (menuTitle == "Desktop") menuTrace.desktop = true;
             menuTitle.trim();
             // The operation may rebuild the list it is stored in
             std::function<void()> operation = options[chosen].operation;

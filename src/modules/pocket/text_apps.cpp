@@ -591,8 +591,8 @@ void Editor::help() {
         "Ctrl+Space     show suggestions",
         "Ctrl+R         save and run",
         "Ctrl+E         next error",
+        "Ctrl+Esc       the ` character",
         "Ctrl+T         text size",
-        "Shift+Tab      indent less",
         "Ctrl+C X V     copy, cut, paste",
         "Ctrl+Z  Ctrl+A undo, select all",
         "Ctrl+F  Ctrl+G find, find next",
@@ -638,7 +638,7 @@ void Editor::check() {
         i.pos = js::offsetOf(_buf.data(), _buf.size(), e.line, e.column);
         i.length = 1;
         i.text = e.text;
-        // "use var instead of let" helps more than the parser's "expecting ';'" for the same place
+        // "classes are not supported" helps more than the parser's own message for the same place
         bool explained = std::any_of(found.begin(), found.end(), [&](const js::Issue &l) { return l.advice && l.pos <= i.pos; });
         if (!explained) _issues.push_back(i);
     }
@@ -864,6 +864,10 @@ Closed Editor::run(Doc *doc) {
                 if (doc) *doc = Doc{_path, false, _buf.cursor, _top};
                 return Closed::Left;
             case kbd::Esc:
+                if (_code && ev.has(kbd::CTRL)) { // Esc sits on the key of this character
+                    replace(_buf.cursor, _buf.cursor, "`", 1);
+                    break;
+                }
                 if (!_list.empty()) break; // closes the list below
                 if (selecting()) {
                     _anchor = NONE;

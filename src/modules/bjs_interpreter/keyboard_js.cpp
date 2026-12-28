@@ -1,5 +1,6 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "keyboard_js.h"
+#include "interpreter.h"
 
 #include "core/mykeyboard.h"
 
@@ -10,6 +11,7 @@ enum KeyboardType { KEYBOARD_NORMAL, KEYBOARD_HEX, KEYBOARD_NUM };
 
 // Helper function that handles the common argument parsing logic for keyboard functions
 static JSValue keyboard_wrapper(JSContext *ctx, JSValue *argv, int argc, KeyboardType type) {
+    scriptDraws();
     String result = "";
 
     if (argc == 0) {
@@ -91,22 +93,29 @@ JSValue native_num_keyboard(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_getPrevPress(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptReadsKeys();
     return JS_NewBool(check(PrevPress));
 }
 
 JSValue native_getSelPress(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptReadsKeys();
     return JS_NewBool(check(SelPress));
 }
 
 JSValue native_getEscPress(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
-    return JS_NewBool(check(EscPress));
+    scriptReadsKeys();
+    const bool pressed = check(EscPress);
+    if (pressed) scriptGotEsc();
+    return JS_NewBool(pressed);
 }
 
 JSValue native_getNextPress(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptReadsKeys();
     return JS_NewBool(check(NextPress));
 }
 
 JSValue native_getAnyPress(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptReadsKeys();
     return JS_NewBool(check(AnyKeyPress));
 }
 
@@ -117,6 +126,7 @@ JSValue native_setLongPress(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_getKeysPressed(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptReadsKeys();
     JSValue arr = JS_NewArray(ctx, 0);
 #ifdef HAS_KEYBOARD
     keyStroke key = _getKeyPress();

@@ -9,13 +9,13 @@ namespace js {
 namespace {
 
 const char *const KEYWORDS =
-    "break case catch const continue default delete do else false finally for function if in instanceof new null of "
+    "break case catch const continue default delete do else false finally for function if in instanceof let new null of "
     "return switch this throw true try typeof var void while";
 // Not understood by this engine, with what to write instead
 const struct {
     const char *word, *advice;
 } FOREIGN[] = {
-    {"let", "use var instead of let"},           {"class", "classes are not supported"},
+    {"class", "classes are not supported"},
     {"import", "use require(\"name\") instead"}, {"export", "export is not supported"},
     {"async", "async is not supported"},         {"await", "await is not supported"},
     {"yield", "generators are not supported"},
@@ -55,6 +55,31 @@ const Module *module(const Word &name) {
         if (name == m.name) return &m;
     return nullptr;
 }
+// The end of a `template`, d[p] is its first quote. "${" may contain further strings.
+size_t templateEnd(const char *d, size_t n, size_t p);
+// The end of the "${...}" whose "$" is at p
+size_t holeEnd(const char *d, size_t n, size_t p) {
+    int depth = 0;
+    for (p++; p < n; p++) {
+        char c = d[p];
+        if (c == '{') depth++;
+        else if (c == '}' && --depth == 0) return p + 1;
+        else if (c == '`') p = templateEnd(d, n, p) - 1;
+        else if (c == '"' || c == '\'') {
+            for (p++; p < n && d[p] != c && d[p] != '\n'; p++)
+                if (d[p] == '\\') p++;
+        }
+    }
+    return n;
+}
+size_t templateEnd(const char *d, size_t n, size_t p) {
+    for (p++; p < n && d[p] != '`'; p++) {
+        if (d[p] == '\\') p++;
+        else if (d[p] == '$' && p + 1 < n && d[p + 1] == '{') p = holeEnd(d, n, p) - 1;
+    }
+    return std::min(n, p + 1);
+}
+
 // Modules whose content is completely known, so a name that is missing there is a mistake
 bool closed(const Module *m) { return m && m->name[0] >= 'a'; }
 
@@ -122,12 +147,19 @@ Scan scan(const char *d, size_t n) {
     int depth = 0;
     Word last{"", 0}, older{"", 0}, oldest{"", 0};
     Word variable{"", 0};
+    std::vector<Word> group; // the names since the last "(": parameters when "=>" follows
     while (lex.next(t)) {
         if (t.kind == Kind::Comment) continue;
         Word w{d + t.start, t.end - t.start};
         bool name = t.kind == Kind::Name || t.kind == Kind::Api;
+        if (w == "(") group.clear();
+        else if (name && !(last == ".")) group.push_back(w);
+        if (w == ">" && last == "=" && last.s + 1 == w.s) { // (a, b) =>   or   a =>
+            if (older == ")") for (const Word &p : group) s.add(p);
+            else if (older.n && wordStart(older.s[0])) s.add(older);
+        }
         if (t.kind == Kind::Keyword) {
-            if (w == "var" || w == "const") state = VarName, depth = 0;
+            if (w == "var" || w == "const" || w == "let") state = VarName, depth = 0;
             else if (w == "function") {
                 state = Function;
             } else if (w == "catch") state = Catch;
@@ -179,9 +211,13 @@ bool Lexer::next(Token &t) {
         while (i < _n && !(_d[i] == '*' && i + 1 < _n && _d[i + 1] == '/')) i++;
         i = std::min(_n, i + 2);
         t.kind = Kind::Comment;
-    } else if (c == '"' || c == '\'' || c == '`') {
+    } else if (c == '`') {
+        i = templateEnd(_d, _n, i);
+        t.kind = Kind::String;
+        _value = true;
+    } else if (c == '"' || c == '\'') {
         i++;
-        while (i < _n && _d[i] != c && (c == '`' || _d[i] != '\n')) i += _d[i] == '\\' ? 2 : 1;
+        while (i < _n && _d[i] != c && _d[i] != '\n') i += _d[i] == '\\' ? 2 : 1;
         i = std::min(_n, i + (i < _n && _d[i] == c));
         t.kind = Kind::String;
         _value = true;
@@ -345,15 +381,12 @@ std::vector<Issue> lint(const char *d, size_t n, size_t max) {
     Lexer lex(d, n);
     Token t;
     Word last{"", 0}, older{"", 0};
-    size_t lastStart = 0;
     auto report = [&](const Token &at, std::string text, bool advice = false) {
         if (out.size() < max) out.push_back({at.start, at.end - at.start, std::move(text), advice});
     };
     while (lex.next(t)) {
         if (t.kind == Kind::Comment) continue;
         Word w{d + t.start, t.end - t.start};
-        if (t.kind == Kind::String && w.s[0] == '`') report(t, "use quotes, `text` is not supported", true);
-        if (w == ">" && last == "=" && lastStart + 1 == t.start) report(t, "use function() {} instead of =>", true);
         if (t.kind == Kind::Name && last == ".") {
             const Module *m = names.resolve(older);
             // "a.display.x" is not the module
@@ -391,9 +424,134 @@ std::vector<Issue> lint(const char *d, size_t n, size_t max) {
         }
         older = last;
         last = w;
-        lastStart = t.start;
     }
     return out;
+}
+
+namespace {
+
+struct Translator {
+    std::string &out;
+    bool changed = false;
+
+    void templateText(const char *d, size_t n) { // with its quotes
+        out += "(\"";
+        for (size_t p = 1; p < n && d[p] != '`'; p++) {
+            char c = d[p];
+            if (c == '\\' && p + 1 < n) {
+                char e = d[++p];
+                if (e == '\n') out += "\"+\n\""; // the line goes on
+                else if (e == '`' || e == '$' || e == '{') out += e;
+                else (out += c) += e;
+            } else if (c == '$' && p + 1 < n && d[p + 1] == '{') {
+                size_t end = holeEnd(d, n, p);
+                out += "\"+(";
+                run(d + p + 2, end - p - 2 - (end > p + 2 && d[end - 1] == '}'));
+                out += ")+\"";
+                p = end - 1;
+            } else if (c == '\n') out += "\\n\"+\n\"";
+            else if (c == '\r') continue;
+            else {
+                if (c == '"') out += '\\';
+                out += c;
+            }
+        }
+        out += "\")";
+    }
+
+    void run(const char *d, size_t n) {
+        struct Body { // of an arrow function without braces
+            int depth, questions;
+        };
+        std::vector<Body> bodies;
+        std::vector<size_t> open; // where the brackets start in the output
+        size_t group = 0, before = out.size(), copied = 0;
+        size_t end = out.size(); // of the last token, comments do not count
+        Lexer lex(d, n);
+        Token t, last{Kind::Punct, 0, 0};
+        bool arrow = false; // the last token was =>
+        while (lex.next(t)) {
+            Word w{d + t.start, t.end - t.start}, l{d + last.start, last.end - last.start};
+            if (t.kind == Kind::Comment) {
+                out.append(d + copied, t.end - copied);
+                copied = t.end;
+                continue;
+            }
+            bool punct = t.kind == Kind::Punct;
+            char c = punct ? w.s[0] : 0;
+            // a new line ends the expression when it cannot go on
+            bool fresh = !arrow && !punct && memchr(d + last.end, '\n', t.start - last.end) && !(w == "in" || w == "instanceof") &&
+                         (last.kind != Kind::Punct || strchr(")]}", l.s[0])) && !(last.kind == Kind::Keyword && l == "typeof");
+            while (!bodies.empty() && (int)open.size() == bodies.back().depth) {
+                Body &b = bodies.back();
+                if (c == '?') b.questions++;
+                else if (c == ':' && b.questions > 0) b.questions--;
+                else if (fresh || (c && strchr(",;)]}:", c))) {
+                    out.insert(end, ")}");
+                    end += 2;
+                    bodies.pop_back();
+                    continue;
+                }
+                break;
+            }
+            if (arrow) {
+                arrow = false;
+                if (c != '{') {
+                    out += "{return (";
+                    bodies.push_back({(int)open.size(), 0});
+                }
+            }
+            out.append(d + copied, t.start - copied);
+            copied = t.end;
+            size_t start = out.size();
+            if (c == '=' && t.end < n && d[t.end] == '>' && (last.kind == Kind::Name || last.kind == Kind::Api || l == ")")) {
+                if (l == ")") out.insert(group, "function");
+                else {
+                    out.insert(before, "function(");
+                    out += ')';
+                }
+                lex.next(t); // >
+                copied = t.end;
+                arrow = changed = true;
+            } else if (t.kind == Kind::String && w.s[0] == '`') {
+                templateText(w.s, w.n);
+                changed = true;
+            } else if (t.kind == Kind::Keyword && w == "let") {
+                out += "var";
+                changed = true;
+            } else out.append(w.s, w.n);
+            if (c && strchr("([{", c)) open.push_back(start);
+            else if (c && strchr(")]}", c) && !open.empty()) {
+                group = open.back();
+                open.pop_back();
+            }
+            before = start;
+            end = out.size();
+            last = t;
+        }
+        for (; !bodies.empty(); bodies.pop_back()) out.insert(end, ")}");
+        out.append(d + copied, n - copied);
+    }
+};
+
+} // namespace
+
+bool translate(const char *d, size_t n, std::string &out) {
+    // Most scripts need nothing, so look first and take the memory only when it is needed
+    Lexer lex(d, n);
+    Token t;
+    bool needed = false;
+    while (!needed && lex.next(t))
+        needed = (t.kind == Kind::String && d[t.start] == '`') || (t.kind == Kind::Keyword && t.end - t.start == 3 && !memcmp(d + t.start, "let", 3)) ||
+                 (d[t.start] == '=' && t.kind == Kind::Punct && t.end < n && d[t.end] == '>');
+    if (!needed) return false;
+    std::string result;
+    result.reserve(n + n / 16 + 64);
+    Translator tr{result};
+    tr.run(d, n);
+    if (!tr.changed) return false;
+    out.swap(result);
+    return true;
 }
 
 size_t offsetOf(const char *d, size_t n, int line, int column) {

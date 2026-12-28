@@ -1,4 +1,5 @@
 #include "host.h"
+#include "modules/pocket/logic/js_lang.h"
 #include "host_gfx.h"
 #include "modules/pocket/shell.h"
 #ifdef HAVE_JS
@@ -67,6 +68,8 @@ bool checkScript(const char *text, size_t size, ScriptError &e) {
 #ifdef HAVE_JS
     static uint64_t memory[4096];
     js::ParseError p;
+    std::string modern;
+    if (js::translate(text, size, modern)) text = modern.c_str(), size = modern.size();
     if (!js::parse(js_stdlib, memory, sizeof(memory), text, size, p)) return false;
     e.line = p.line;
     e.column = p.column;

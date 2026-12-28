@@ -49,7 +49,7 @@ void OthersMenu::badUsbHidMenu() {
         {"USB U2F",      u2f_setup                                },
 #endif
 
-        {"Back",         [this]() { optionsMenu(); }              },
+        {"Back",         []() {}              },
     };
 
     loopOptions(options, MENU_TYPE_SUBMENU, "BadUSB & HID");
@@ -61,7 +61,7 @@ void OthersMenu::micMenu() {
         {"Spectrum", mic_test                   },
         {"Record",   mic_record_app             },
 #endif
-        {"Back",     [this]() { optionsMenu(); }},
+        {"Back",     []() {}},
     };
 
     loopOptions(options, MENU_TYPE_SUBMENU, "Microphone");

@@ -33,13 +33,13 @@ ARGS = {
     "i2c": "begin(sda,scl,hz) write(addr,data) read(addr,n) writeRead(addr,data,n)",
     "uart": "begin(baud,rx,tx) write(data) read(n)",
     "ble": "scan(seconds) advertise(name)",
-    "menu": "show(items,title)",
+    "menu": "show(title,items)",
     "Math": "min(a,b) max(a,b) abs(x) floor(x) ceil(x) round(x) sqrt(x) sin(x) cos(x) tan(x) atan2(y,x) pow(x,y) log(x)",
     "JSON": "parse(text) stringify(value)",
     "Object": "keys(obj) create(proto)",
-    "console": "log(value)",
+    "console": "log(value) info(value) warn(value) error(value) debug(value)",
     "": """parseInt(text) parseFloat(text) isNaN(x) isFinite(x) setTimeout(fn,ms) setInterval(fn,ms) clearTimeout(id)
-        clearInterval(id) require(name) delay(ms) random(min,max) assert(ok,text) load(path)
+        clearInterval(id) require(name) print(value) delay(ms) random(min,max) assert(ok,text) load(path)
         parse_int(text) to_string(x) to_hex_string(x) atob(text) btoa(text)""",
 }
 # Set by interpreter.cpp for every script

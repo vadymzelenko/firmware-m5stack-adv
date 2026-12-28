@@ -398,14 +398,7 @@ namespace {
 std::string dataRoot() { return plat::sdReady() ? plat::SD_ROOT : INTERNAL_ROOT; }
 
 const char *const NEW_SCRIPT = R"(// Ctrl+R runs the script, Esc stops it
-display.fill(BRUCE_BGCOLOR);
-display.setTextColor(BRUCE_PRICOLOR);
-display.setTextSize(2);
-display.drawText("Hello!", 20, 50);
-
-while (!keyboard.getEscPress()) {
-  delay(20);
-}
+console.log("Hello!");
 )";
 
 // A folder of documents with an editor on top. One object for each app, it lives as long as the device

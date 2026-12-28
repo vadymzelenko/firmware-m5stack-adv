@@ -241,6 +241,10 @@ void inputLockInit();
 void inputLock();
 void inputUnlock();
 
+// The flags are renewed every few milliseconds. Esc that nobody has read yet is kept for a while,
+// so an app that is busy for a moment does not miss it (see taskInputHandler).
+extern volatile bool keepEsc;
+
 extern inline bool check(volatile bool &btn, bool resetButtonStatus = true) {
     if (!btn) return false;
 #ifdef HAS_ENCODER
@@ -259,6 +263,7 @@ extern inline bool check(volatile bool &btn, bool resetButtonStatus = true) {
     inputLock();
     if (resetButtonStatus) {
         btn = false;
+        if (&btn == &AnyKeyPress) keepEsc = false; // "press any key" took it
         AnyKeyPress = false;
         SerialCmdPress = false;
     }

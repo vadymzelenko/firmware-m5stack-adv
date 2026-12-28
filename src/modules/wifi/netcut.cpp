@@ -19,7 +19,7 @@
 #include <esp_wifi.h>
 
 // Forward declarations
-void netcutTrollTimingMenu();
+bool netcutTrollTimingMenu();
 static void _activeLoop();
 
 // ============================================
@@ -657,7 +657,7 @@ void netcutTrollDevice(int idx) {
     }
 
     // Show timing config first
-    netcutTrollTimingMenu();
+    if (!netcutTrollTimingMenu()) return;
 
     // After timing menu, set device flags and start
     s_devices[idx].isCut = false;
@@ -670,7 +670,7 @@ void netcutTrollDevice(int idx) {
 
 void netcutTrollAll() {
     // Show timing config first
-    netcutTrollTimingMenu();
+    if (!netcutTrollTimingMenu()) return;
 
     s_trollAllActive = true; // FLAG: new devices auto-join troll
     s_cutAllActive = false;
@@ -689,10 +689,10 @@ void netcutTrollAll() {
 // ============================================
 // TROLL TIMING MENU
 // ============================================
-void netcutTrollTimingMenu() {
+bool netcutTrollTimingMenu() {
     unsigned long offSec = s_trollOfflineMs / 1000;
     unsigned long onSec = s_trollOnlineMs / 1000;
-    bool done = false;
+    bool done = false, start = false;
 
     while (!done) {
         options.clear();
@@ -719,19 +719,20 @@ void netcutTrollTimingMenu() {
                                while (check(AnyKeyPress))
                                    vTaskDelay(pdMS_TO_TICKS(50)); // drain residual press
                            }});
-        options.push_back({">> Save & Start <<", [&offSec, &onSec, &done]() {
+        options.push_back({">> Save & Start <<", [&offSec, &onSec, &done, &start]() {
                                s_trollOfflineMs = offSec * 1000;
                                s_trollOnlineMs = onSec * 1000;
-                               done = true;
+                               done = start = true;
                            }});
         options.push_back({"Cancel", [&done]() { done = true; }});
 
         String title = "Troll: OFF=" + String(offSec) + "s ON=" + String(onSec) + "s";
-        loopOptions(options, MENU_TYPE_SUBMENU, title.c_str());
+        const int chosen = loopOptions(options, MENU_TYPE_SUBMENU, title.c_str());
         options.clear();
 
-        if (check(EscPress)) done = true;
+        if (chosen < 0) return false; // Esc
     }
+    return start;
 }
 
 // ============================================
@@ -807,11 +808,8 @@ static void _deviceActionMenu(int idx) {
 
         options.push_back({"<< Back", [&stayInMenu]() { stayInMenu = false; }});
 
-        loopOptions(options, MENU_TYPE_SUBMENU, title.c_str());
+        if (loopOptions(options, MENU_TYPE_SUBMENU, title.c_str()) < 0) stayInMenu = false; // Esc
         options.clear();
-
-        // If user pressed Esc/Back (not selecting an option), exit
-        if (check(EscPress)) { stayInMenu = false; }
     }
 }
 
@@ -871,8 +869,8 @@ DeviceListMenu:
     options.push_back({"Re-Scan", []() { netcutScanDevices(); }});
 
     addOptionToMainMenu();
-    loopOptions(options, MENU_TYPE_SUBMENU, "NetCut ARP");
+    const int chosen = loopOptions(options, MENU_TYPE_SUBMENU, "NetCut ARP");
     options.clear();
 
-    if (!returnToMenu) goto DeviceListMenu;
+    if (chosen >= 0 && !returnToMenu) goto DeviceListMenu;
 }

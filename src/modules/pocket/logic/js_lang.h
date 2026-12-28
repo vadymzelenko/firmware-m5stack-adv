@@ -43,6 +43,10 @@ struct Issue {
 };
 std::vector<Issue> lint(const char *text, size_t size, size_t max = 20);
 
+// The engine knows only a part of modern JavaScript. This rewrites let, () => and `text ${x}` into what it
+// understands; every line keeps its number. False when there is nothing to rewrite (out is not touched).
+bool translate(const char *text, size_t size, std::string &out);
+
 // Byte offset of a line and column (both from 1) as the parser reports them.
 size_t offsetOf(const char *text, size_t size, int line, int column);
 

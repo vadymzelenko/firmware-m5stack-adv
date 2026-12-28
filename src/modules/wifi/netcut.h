@@ -195,6 +195,6 @@ void netcutLoadVipList();
  * @brief Interactive menu to adjust troll offline/online durations.
  *        Uses Bruce's loopOptions() for value input.
  */
-void netcutTrollTimingMenu();
+bool netcutTrollTimingMenu();
 
 #endif // __NETCUT_H__

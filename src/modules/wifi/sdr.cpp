@@ -1264,8 +1264,7 @@ void sdr_menu() {
         opts.push_back({"Rate: " + String(rate_hz(s_rate) / 1000000U) + "M", pick_rate});
         opts.push_back({"Back", [&]() { returnToMenu = true; }});
 
-        loopOptions(opts, MENU_TYPE_SUBMENU, "SDR");
-        if (returnToMenu) break;
+        if (loopOptions(opts, MENU_TYPE_SUBMENU, "SDR") < 0 || returnToMenu) break;
     }
     opts.clear();
 }

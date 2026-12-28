@@ -258,7 +258,10 @@ void run_timers(JSContext *ctx) {
             }
         }
         if (!has_timer) break;
-        if (min_delay > 0) { delay(min_delay); }
+        if (min_delay > 0 && !scriptWait(min_delay)) { // Esc
+            if (scriptReport) scriptReport->stopped = true;
+            return;
+        }
     }
 }
 
@@ -331,7 +334,7 @@ JSValue native_delay(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv)
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) {
         int ms;
         JS_ToInt32(ctx, &ms, argv[0]);
-        vTaskDelay(pdMS_TO_TICKS(ms));
+        if (ms > 0 && !scriptWait(ms)) return JS_ThrowInternalError(ctx, "interrupted");
     }
     if (interpreter_state < 0) { return JS_ThrowInternalError(ctx, "Script exited"); }
     return JS_UNDEFINED;

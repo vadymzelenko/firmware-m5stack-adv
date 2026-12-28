@@ -1,5 +1,6 @@
 #if !defined(LITE_VERSION) && !defined(DISABLE_INTERPRETER)
 #include "display_js.h"
+#include "interpreter.h"
 
 #include "core/settings.h"
 #include "helpers_js.h"
@@ -128,6 +129,7 @@ JSValue native_setTextAlign(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_drawRect(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, h = 0, color = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -143,6 +145,7 @@ JSValue native_drawRect(JSContext *ctx, JSValue *this_val, int argc, JSValue *ar
 }
 
 JSValue native_drawFillRect(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, h = 0, color = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -158,6 +161,7 @@ JSValue native_drawFillRect(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_drawFillRectGradient(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, h = 0, c1 = 0, c2 = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -185,6 +189,7 @@ JSValue native_drawFillRectGradient(JSContext *ctx, JSValue *this_val, int argc,
 }
 
 JSValue native_drawRoundRect(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, h = 0, r = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -201,6 +206,7 @@ JSValue native_drawRoundRect(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_drawFillRoundRect(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, h = 0, r = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -217,6 +223,7 @@ JSValue native_drawFillRoundRect(JSContext *ctx, JSValue *this_val, int argc, JS
 }
 
 JSValue native_drawTriangle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x0, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y0, argv[1]);
@@ -233,6 +240,7 @@ JSValue native_drawTriangle(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_drawFillTriangle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0, x2 = 0, y2 = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x0, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y0, argv[1]);
@@ -249,6 +257,7 @@ JSValue native_drawFillTriangle(JSContext *ctx, JSValue *this_val, int argc, JSV
 }
 
 JSValue native_drawCircle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, r = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -263,6 +272,7 @@ JSValue native_drawCircle(JSContext *ctx, JSValue *this_val, int argc, JSValue *
 }
 
 JSValue native_drawFillCircle(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, r = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -277,6 +287,7 @@ JSValue native_drawFillCircle(JSContext *ctx, JSValue *this_val, int argc, JSVal
 }
 
 JSValue native_drawArc(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, r = 0, ir = 0, startAngle = 0, endAngle = 0, fg_color = 0, bg_color = 0;
     bool smooth = false;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
@@ -296,6 +307,7 @@ JSValue native_drawArc(JSContext *ctx, JSValue *this_val, int argc, JSValue *arg
 }
 
 JSValue native_drawWideLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x0 = 0, y0 = 0, x1 = 0, y1 = 0, width = 0, color = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x0, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y0, argv[1]);
@@ -311,6 +323,7 @@ JSValue native_drawWideLine(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_drawLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int xs = 0, ys = 0, xe = 0, ye = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &xs, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &ys, argv[1]);
@@ -326,6 +339,7 @@ JSValue native_drawLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *ar
 }
 
 JSValue native_drawFastVLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, h = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -337,6 +351,7 @@ JSValue native_drawFastVLine(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_drawFastHLine(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, w = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -350,6 +365,7 @@ JSValue native_drawFastHLine(JSContext *ctx, JSValue *this_val, int argc, JSValu
 }
 
 JSValue native_drawPixel(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int x = 0, y = 0, c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);
     if (argc > 1 && JS_IsNumber(ctx, argv[1])) JS_ToInt32(ctx, &y, argv[1]);
@@ -363,6 +379,7 @@ JSValue native_drawPixel(JSContext *ctx, JSValue *this_val, int argc, JSValue *a
 }
 
 JSValue native_drawBitmap(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int bitmapWidth = 0, bitmapHeight = 0, bpp = 8;
     if (argc > 3 && JS_IsNumber(ctx, argv[3])) JS_ToInt32(ctx, &bitmapWidth, argv[3]);
     if (argc > 4 && JS_IsNumber(ctx, argv[4])) JS_ToInt32(ctx, &bitmapHeight, argv[4]);
@@ -442,6 +459,7 @@ JSValue native_drawBitmap(JSContext *ctx, JSValue *this_val, int argc, JSValue *
 }
 
 JSValue native_drawXBitmap(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     // Accept strings, Uint8Array, ArrayBuffer or JS arrays containing byte values.
     int bitmapWidth = 0, bitmapHeight = 0;
     if (argc > 3 && JS_IsNumber(ctx, argv[3])) JS_ToInt32(ctx, &bitmapWidth, argv[3]);
@@ -498,6 +516,7 @@ JSValue native_drawXBitmap(JSContext *ctx, JSValue *this_val, int argc, JSValue 
 }
 
 JSValue native_drawString(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     if (argc > 0 && (JS_IsString(ctx, argv[0]) || JS_IsNumber(ctx, argv[0]) || JS_IsBool(argv[0]) ||
                      JS_IsObject(ctx, argv[0]))) {
         JSCStringBuf sb;
@@ -526,16 +545,19 @@ JSValue native_setCursor(JSContext *ctx, JSValue *this_val, int argc, JSValue *a
 }
 
 JSValue native_print(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     internal_print(ctx, this_val, argc, argv, true, false);
     return JS_UNDEFINED;
 }
 
 JSValue native_println(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     internal_print(ctx, this_val, argc, argv, true, true);
     return JS_UNDEFINED;
 }
 
 JSValue native_fillScreen(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     int c = 0;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &c, argv[0]);
     DisplayTarget target = get_display_target(ctx, this_val);
@@ -560,12 +582,14 @@ JSValue native_height(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv
 }
 
 JSValue native_drawImage(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     FileParamsJS file = js_get_path_from_params(ctx, argv, true, true);
     drawImg(*file.fs, file.path, 0, 0, 0);
     return JS_UNDEFINED;
 }
 
 JSValue native_drawJpg(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     FileParamsJS file;
     int x = 0, y = 0, center = 0;
     int base = 0;
@@ -594,6 +618,7 @@ JSValue native_drawJpg(JSContext *ctx, JSValue *this_val, int argc, JSValue *arg
 }
 
 JSValue native_drawGif(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
 #if !defined(LITE_VERSION)
     FileParamsJS file = js_get_path_from_params(ctx, argv, true, true);
 
@@ -631,6 +656,7 @@ void native_gif_finalizer(JSContext *ctx, void *opaque) {
 }
 
 JSValue native_gifPlayFrame(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
     uint8_t result = 0;
 #if !defined(LITE_VERSION)
     int x = 0, y = 0, bSync = 1;
@@ -745,6 +771,7 @@ JSValue native_deleteSprite(JSContext *ctx, JSValue *this_val, int argc, JSValue
 }
 
 JSValue native_pushSprite(JSContext *ctx, JSValue *this_val, int argc, JSValue *argv) {
+    scriptDraws();
 #if defined(BOARD_HAS_PSRAM)
     int x = 0, y = 0, transparent = TFT_TRANSPARENT;
     if (argc > 0 && JS_IsNumber(ctx, argv[0])) JS_ToInt32(ctx, &x, argv[0]);

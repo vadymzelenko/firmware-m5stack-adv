@@ -15,6 +15,12 @@ struct ScriptReport {
 };
 extern ScriptReport *scriptReport;
 void scriptOutput(const char *text, size_t size); // print(), console.log()...
+void scriptDraws();     // the script uses the screen itself: no console there
+void scriptGotEsc();    // and it has seen Esc
+void scriptReadsKeys(); // it looks for Esc itself: delay() does not end the script
+bool scriptWait(uint32_t ms); // delay that shows new output; false when Esc was pressed or the app is left
+// Runs a script from a menu, shows its output and errors. Returns when it has ended.
+void run_bjs_script_and_wait(FS &fs, const String &filename);
 
 // Credits to https://github.com/justinknight93/Doolittle
 // This functionality is dedicated to @justinknight93 for providing such a nice example! Consider yourself a

@@ -322,6 +322,10 @@ static const JSClassDef js_date_class =
 
 static const JSPropDef js_console[] = {
     JS_CFUNC_DEF("log", 1, js_print),
+    JS_CFUNC_DEF("info", 1, js_print),
+    JS_CFUNC_DEF("warn", 1, js_print),
+    JS_CFUNC_DEF("error", 1, js_print),
+    JS_CFUNC_DEF("debug", 1, js_print),
     JS_PROP_END,
 };
 
@@ -793,6 +797,7 @@ static const JSPropDef js_global_object[] = {
     JS_PROP_CLASS_DEF("console", &js_console_obj),
     JS_PROP_CLASS_DEF("performance", &js_performance_obj),
 
+    JS_CFUNC_DEF("print", 1, js_print),
     JS_CFUNC_DEF("gc", 0, js_gc),
     JS_CFUNC_DEF("load", 1, js_load),
     JS_CFUNC_DEF("setTimeout", 2, js_setTimeout),

@@ -48,6 +48,67 @@ std::vector<std::string> wrap(const std::string &s, size_t cells, size_t maxLine
     return out;
 }
 
+namespace {
+constexpr int CONSOLE_ROWS = (gfx::H - BODY_Y - FOOTER_H - 2) / 9;
+constexpr size_t CONSOLE_CELLS = 39;
+
+// Where the rows start. Offsets only: a copy of every row would cost several times the text.
+std::vector<uint16_t> consoleRows(const std::string &s) {
+    std::vector<uint16_t> rows;
+    size_t pos = 0;
+    while (pos < s.size()) {
+        rows.push_back(pos);
+        size_t end = pos + utf8::offsetOf(s.data() + pos, s.size() - pos, CONSOLE_CELLS), nl = s.find('\n', pos);
+        pos = nl != std::string::npos && nl <= end ? nl + 1 : end;
+    }
+    return rows;
+}
+void drawConsole(const std::string &s, const std::vector<uint16_t> &rows, size_t top) {
+    const gfx::Colors c = gfx::colors();
+    for (size_t i = 0; i < (size_t)CONSOLE_ROWS; i++) {
+        std::string line;
+        if (top + i < rows.size()) {
+            size_t from = rows[top + i], to = top + i + 1 < rows.size() ? rows[top + i + 1] : s.size();
+            for (size_t p = from; p < to; p++)
+                if ((unsigned char)s[p] >= ' ') line += s[p];
+                else if (s[p] == '\t') line += ' ';
+        }
+        const size_t cells = utf8::length(line.c_str());
+        if (cells < CONSOLE_CELLS) line.append(CONSOLE_CELLS - cells, ' '); // over the old text, no flicker
+        gfx::label(3, BODY_Y + 3 + (int)i * 9, line.c_str(), gfx::S, c.text, c.bg);
+    }
+}
+} // namespace
+
+void console(const std::string &text, const char *hints) {
+    std::vector<uint16_t> rows = consoleRows(text);
+    header("Output");
+    drawConsole(text, rows, rows.size() > (size_t)CONSOLE_ROWS ? rows.size() - CONSOLE_ROWS : 0);
+    footer(hints);
+}
+
+void consolePage(const std::string &text, const char *hints) {
+    std::vector<uint16_t> rows = consoleRows(text);
+    const size_t last = rows.size() > (size_t)CONSOLE_ROWS ? rows.size() - CONSOLE_ROWS : 0;
+    size_t top = last;
+    gfx::clear(gfx::colors().bg);
+    header("Output");
+    footer(last ? "; . scroll   other key = back" : hints);
+    while (true) {
+        drawConsole(text, rows, top);
+        kbd::Event ev = waitKey();
+        size_t before = top;
+        switch (ev.nav()) {
+            case kbd::Up: top -= top > 0; break;
+            case kbd::Down: top += top < last; break;
+            case kbd::Left: top -= std::min<size_t>(top, CONSOLE_ROWS - 1); break;
+            case kbd::Right: top = std::min(last, top + CONSOLE_ROWS - 1); break;
+            default: return;
+        }
+        if (top == before && !last) return; // nothing to scroll
+    }
+}
+
 std::string typed(const kbd::Event &ev) {
     if (ev.code != kbd::Char || ev.has(kbd::CTRL | kbd::ALT | kbd::OPT_KEY)) return "";
     if (!cyrillic) return ev.has(kbd::FN) ? "" : std::string(1, ev.ch);
