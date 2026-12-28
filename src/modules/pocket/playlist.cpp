@@ -68,7 +68,12 @@ void Playlist::close() {
     _head = {};
 }
 
-bool Playlist::readHeader(uint32_t count, uint32_t fingerprint) {
+bool Playlist::reopen(const std::string &root) {
+    _root = root;
+    return readHeader();
+}
+
+bool Playlist::readHeader(const uint32_t *count, uint32_t fingerprint) {
     close();
     std::string idx = fsops::join(_root, INDEX_NAME);
     int64_t size = fsops::size(idx);
@@ -76,8 +81,8 @@ bool Playlist::readHeader(uint32_t count, uint32_t fingerprint) {
     _f = fopen(idx.c_str(), "rb");
     if (!_f) return false;
     Header h;
-    bool ok = fread(&h, sizeof(h), 1, _f) == 1 && !memcmp(h.magic, MAGIC, sizeof(MAGIC)) && h.count == count &&
-              h.fingerprint == fingerprint && h.size == (uint32_t)size &&
+    bool ok = fread(&h, sizeof(h), 1, _f) == 1 && !memcmp(h.magic, MAGIC, sizeof(MAGIC)) && h.count &&
+              (!count || (h.count == *count && h.fingerprint == fingerprint)) && h.size == (uint32_t)size &&
               h.tableOffset + h.count * 4ull == (uint64_t)size;
     if (!ok) {
         close();
@@ -103,7 +108,7 @@ Playlist::Status Playlist::open(const std::string &root, bool force, const Progr
         if (cancelled) return Status::Cancelled;
         if (!ok) return Status::Error;
         if (!count) return Status::Empty;
-        if (readHeader(count, sum)) return Status::Ok;
+        if (readHeader(&count, sum)) return Status::Ok;
     }
     return build(progress);
 }
@@ -260,7 +265,7 @@ Playlist::Status Playlist::build(const Progress &progress) {
     unlink(idx.c_str());
     if (!ok || rename(outPath.c_str(), idx.c_str()) != 0) return fail(Status::Error);
     fail(Status::Ok); // only removes the temporary files
-    return readHeader(count, sum) ? Status::Ok : Status::Error;
+    return readHeader(&count, sum) ? Status::Ok : Status::Error;
 }
 
 std::string Playlist::path(uint32_t index) {

@@ -18,6 +18,8 @@ public:
 
     // Opens the index of `root` and rebuilds it when files were added, removed or renamed.
     Status open(const std::string &root, bool forceRebuild, const Progress &progress);
+    // The same without looking for changed files: at once, for music that goes on after an interruption.
+    bool reopen(const std::string &root);
     void close();
 
     uint32_t count() const { return _head.count; }
@@ -41,7 +43,7 @@ private:
         const std::function<bool(const std::string &rel)> &found, bool &cancelled
     );
     Status build(const Progress &progress);
-    bool readHeader(uint32_t count, uint32_t fingerprint);
+    bool readHeader(const uint32_t *count = nullptr, uint32_t fingerprint = 0); // no count: any index will do
     bool forEach(uint32_t from, const std::function<bool(uint32_t, const std::string &)> &fn);
 
     std::string _root;

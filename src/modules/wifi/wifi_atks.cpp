@@ -264,10 +264,8 @@ void wifi_atk_menu() {
     };
     addOptionToMainMenu();
     loopOptions(options);
-    if (!returnToMenu) {
-        if (!wifi_atk_setWifi()) return;
-    }
-    if (scanAtks) {
+    if (scanAtks) { // the other attacks start the WiFi themselves, and Esc needs none
+        if (!returnToMenu && !wifi_atk_setWifi()) return;
         int nets;
         displayTextLine("Scanning..");
         nets = WiFi.scanNetworks(false, showHiddenNetworks);

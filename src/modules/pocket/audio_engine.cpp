@@ -23,11 +23,11 @@ namespace audio {
 
 namespace {
 
-constexpr size_t FILE_BUFFER = 8192;
+constexpr size_t FILE_BUFFER = 6144;
 constexpr int BLOCK = 576;            // samples handed to the I2S driver at once, 13 ms
-constexpr int DMA_BUFFERS = 10;       // 10 x 1200 mono samples = 270 ms at 44.1 kHz: enough to ride
-constexpr int DMA_FRAMES = 1200;      // out the pauses SD cards take for housekeeping
-constexpr uint32_t TASK_STACK = 16384; // libmad keeps big tables on the stack
+constexpr int DMA_BUFFERS = 8;        // 8 x 1000 mono samples = 180 ms at 44.1 kHz: enough to ride out
+constexpr int DMA_FRAMES = 1000;      // the pauses SD cards take, and small enough to leave room for others
+constexpr uint32_t TASK_STACK = 7168; // 2.4 KB measured, about 4.5 for files with a free bitrate
 
 // Buffered reader over POSIX: libmad asks for ~1.5 KB at a time, the card likes bigger requests.
 class FileSource : public AudioFileSource {

@@ -8,6 +8,7 @@
 #include "core/utils.h"
 #include "core/wifi/wifi_mac.h"
 #include "esp_wifi.h"
+#include "modules/pocket/music.h"
 #include "modules/ble/ble_common.h"
 #include <array>
 #include <esp_event.h>
@@ -96,6 +97,11 @@ bool _wifiConnect(const String &ssid, int encryption, int32_t channel, const uin
     return connected;
 }
 
+// The music goes on while there is room for both, see music::yieldFor
+constexpr uint32_t WIFI_NEEDS = 60000; // driver, network stack and their tasks take about 50 KB
+constexpr uint32_t WIFI_AIR = 10000;   // left over for the list of networks
+constexpr uint32_t WIFI_LOGIN = 20000; // for the handshake, which must not fail because of the music
+
 bool _connectToWifiNetwork(const String &ssid, const String &pwd, int32_t channel, const uint8_t *bssid) {
     if (FORCE_RADIO_TEARDOWN_ON_SWITCH) {
         if (BLEConnected) {
@@ -106,6 +112,7 @@ bool _connectToWifiNetwork(const String &ssid, const String &pwd, int32_t channe
         vTaskDelay(300 / portTICK_PERIOD_MS);
     }
 
+    music::yieldFor(WiFi.getMode() == WIFI_MODE_NULL ? WIFI_NEEDS + WIFI_LOGIN : WIFI_LOGIN, 0);
     RAM_LOG("wifi pre-mode"); // Wi-Fi is already up from the menu scan by this point
     drawMainBorderWithTitle("WiFi Connect");
     padprintln("");
@@ -187,17 +194,21 @@ bool wifiConnectMenu(wifi_mode_t mode) {
 
     switch (mode) {
         case WIFI_AP: // access point
+            music::yieldFor(WIFI_NEEDS, RADIO_WIFI_MIN_DMA_BLOCK);
             WiFi.mode(WIFI_AP);
+            music::yieldFor(WIFI_AIR, 0);
             return _setupAP();
             break;
 
         case WIFI_STA: { // station mode
             int nets;
+            if (WiFi.getMode() == WIFI_MODE_NULL) music::yieldFor(WIFI_NEEDS, RADIO_WIFI_MIN_DMA_BLOCK);
             if (!radioHasMemForWifi()) {
                 displayError("Low RAM: free BLE/SD first", true);
                 return false;
             }
             WiFi.mode(WIFI_MODE_STA);
+            music::yieldFor(WIFI_AIR, 0);
 
             // wifiMACMenu();
             applyConfiguredMAC();

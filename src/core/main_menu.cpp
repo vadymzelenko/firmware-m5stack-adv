@@ -1,6 +1,7 @@
 #include "main_menu.h"
 #include "core/wifi/webInterface.h"
 #include "display.h"
+#include "modules/bjs_interpreter/interpreter.h"
 #include "modules/pocket/files.h"
 #include "modules/pocket/gfx.h"
 #include "modules/pocket/music.h"
@@ -14,8 +15,8 @@
 
 using gfx::Icon;
 
-// The desktop shows them in this order. "exclusive" apps need the radio or most of the memory, the music
-// has to stop for them.
+// The desktop shows them in this order. "exclusive" apps need most of the memory: the music waits until they
+// are closed. The other ones let it play, and call music::suspend() or yieldFor() for single tools.
 MainMenu::MainMenu()
     : musicMenu("Music", [] { musicPlayer(); }), filesMenu("Files", fileManager), notesMenu("Notes", notesApp),
       codeMenu("Code", codeApp), phoneMenu("Phone", loopOptionsWebUi) {
@@ -25,14 +26,14 @@ MainMenu::MainMenu()
         {&notesMenu,     "notes",    "Notes",     Icon::Note,      false, closeNotes      },
         {&codeMenu,      "code",     "Code",      Icon::Code,      false, closeCode       },
         {&phoneMenu,     "phone",    "Phone",     Icon::Phone,     true,  closePhone      },
-        {&wifiMenu,      "wifi",     "WiFi",      Icon::Wifi,      true,  nullptr         },
+        {&wifiMenu,      "wifi",     "WiFi",      Icon::Wifi,      false, nullptr         },
         {&bleMenu,       "ble",      "BLE",       Icon::Bluetooth, true,  nullptr         },
         {&rfMenu,        "rf",       "RF",        Icon::Antenna,   true,  nullptr         },
         {&fmMenu,        "fm",       "FM",        Icon::Radio,     true,  nullptr         },
         {&irMenu,        "ir",       "IR",        Icon::Remote,    false, nullptr         },
-        {&scriptsMenu,   "scripts",  "Scripts",   Icon::Terminal,  true,  nullptr         },
+        {&scriptsMenu,   "scripts",  "Scripts",   Icon::Terminal,  false, nullptr         },
         {&clockMenu,     "clock",    "Clock",     Icon::Clock,     false, nullptr         },
-        {&othersMenu,    "tools",    "Tools",     Icon::Tools,     true,  nullptr         },
+        {&othersMenu,    "tools",    "Tools",     Icon::Tools,     false, nullptr         },
         {&connectMenu,   "connect",  "Transfer",  Icon::Windows,   true,  nullptr         },
         {&wireToolsMenu, "wires",    "Wires",     Icon::Wires,     true,  nullptr         },
         {&configMenu,    "settings", "Settings",  Icon::Gear,      false, nullptr         },
@@ -55,6 +56,8 @@ void MainMenu::begin() {
         return interpreter_state > 0 || settings::takeLookChanged();
     };
 
+    if (!interpreterTaskHandler) music::resume();
+
     kbd::Capture capture; // held from one app to the next, so the state of Alt is not lost
     std::string id;
     if (!shell::takeTarget(id)) id = shell::desktop();
@@ -67,8 +70,9 @@ void MainMenu::begin() {
 
 void MainMenu::launch(const Entry &e) {
     if (e.exclusive && music::active()) {
-        music::stop();
-        ui::message(std::string("Music is off: ") + e.name + " needs the memory", 1200);
+        const bool playing = music::now().audio.state == audio::State::Playing;
+        music::suspend();
+        if (playing) ui::message(std::string("The music goes on after ") + e.name, 1000);
     }
     options.clear();
     options.shrink_to_fit();
@@ -88,7 +92,10 @@ void MainMenu::launch(const Entry &e) {
         menuTrace.start = menuTrace.last;
         menuTrace.last = -2;
         e.item->optionsMenu();
+        if (!e.exclusive && !interpreterTaskHandler) music::resume(); // a tool has interrupted it
     } while (stays && menuTrace.last >= 0 && !menuTrace.desktop && !shell::leaving() && interpreter_state <= 0);
+    // A WiFi that was only used to look around costs as much memory as the player
+    if (item == &wifiMenu && (music::active() || music::suspended())) plat::dropIdleWifi();
 }
 
 /*********************************************************************

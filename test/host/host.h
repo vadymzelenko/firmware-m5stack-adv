@@ -9,6 +9,8 @@
 extern std::string sdRoot;          // directory that plays the role of the card
 extern bool screenOn;
 extern bool radiosFreed;
+extern uint32_t heapFree; // what the platform reports
+extern bool wifiIsOn;
 extern bool altHeld; // the Alt key is down
 extern std::string ranScript;
 extern plat::ScriptError scriptResult; // what the next script "ends" with, no text: fine

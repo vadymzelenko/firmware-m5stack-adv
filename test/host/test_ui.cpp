@@ -301,6 +301,64 @@ static void testPlayer(const std::string &sd) {
     run([] { musicPlayer("Rock/Song 3.mp3"); }, "player start with");
 }
 
+// Something else needs the memory for a while
+static void testInterruption() {
+    music::stop();
+    CHECK(!music::resume()); // stopped by hand: stays off
+    at([] { music::toggle(); });
+    wait(5000);
+    key(Esc);
+    run([] { musicPlayer(); }, "interruption");
+    CHECK(fake.status.state == audio::State::Playing);
+    const std::string track = fake.path, name = music::path();
+    const uint32_t at0 = fake.status.positionMs;
+    heapFree = 70000;
+    music::yieldFor(60000, 0);
+    CHECK(fake.open); // there is room for both
+    music::yieldFor(90000, 0);
+    CHECK(!fake.open);
+    CHECK(music::suspended());
+    CHECK_EQ(music::path(), name);
+    CHECK(!music::resume()); // the memory is still taken
+    CHECK(!fake.open);
+    heapFree = 150000;
+    CHECK(music::resume());
+    CHECK(fake.open);
+    CHECK_EQ(fake.path, track);
+    CHECK(fake.status.state == audio::State::Playing);
+    CHECK_EQ(fake.status.positionMs, at0);
+    CHECK(!music::suspended());
+    // WiFi eats the last bytes: the player leaves by itself, and comes back
+    heapFree = 5000;
+    delay(100);
+    CHECK(fake.open);
+    wifiIsOn = true;
+    delay(100);
+    CHECK(!fake.open);
+    CHECK(music::suspended());
+    heapFree = 150000;
+    wifiIsOn = false;
+    CHECK(music::resume());
+    CHECK(fake.status.state == audio::State::Playing);
+    delay(300000);
+    CHECK(fake.path != track); // the service runs again
+    // Paused before the interruption: no sound afterwards, and the player opens paused
+    music::toggle();
+    CHECK(fake.status.state == audio::State::Paused);
+    music::suspend();
+    CHECK(!music::resume());
+    CHECK(music::start("", nullptr) == music::Start::Ok);
+    CHECK(fake.status.state == audio::State::Paused);
+    // Opening the player by hand during the interruption continues as well
+    music::toggle();
+    music::suspend();
+    CHECK(music::start("", nullptr) == music::Start::Ok);
+    CHECK(fake.status.state == audio::State::Playing);
+    music::suspend();
+    music::stop();
+    CHECK(!music::suspended());
+}
+
 // The firmware's main loop in small: runs what the desktop or the switcher asks for
 static void firmware() {
     std::string id;
@@ -554,6 +612,7 @@ int main(int, char **argv) {
     testEditorKeys(sd);
     testFilesApp(sd);
     testPlayer(sd);
+    testInterruption();
     testConsole();
     testCode(sd);
     testDesktop(sd);

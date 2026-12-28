@@ -10,6 +10,7 @@
 #include "modules/others/qrcode_menu.h"
 #include "modules/others/tururururu.h"
 #include "modules/others/u2f.h"
+#include "modules/pocket/music.h"
 // Removed: #include "modules/others/timer.h"
 
 void OthersMenu::optionsMenu() {
@@ -38,6 +39,7 @@ void OthersMenu::optionsMenu() {
 }
 
 void OthersMenu::badUsbHidMenu() {
+    music::yieldFor(40000, 20000);
     options = {
 #ifndef LITE_VERSION
         {"BadUSB",       [=]() { ducky_setup(hid_usb, false); }   },
@@ -58,8 +60,8 @@ void OthersMenu::badUsbHidMenu() {
 void OthersMenu::micMenu() {
     options = {
 #if defined(HAS_MICROPHONE)
-        {"Spectrum", mic_test                   },
-        {"Record",   mic_record_app             },
+        {"Spectrum", []() { music::suspend(); mic_test(); }      },
+        {"Record",   []() { music::suspend(); mic_record_app(); }},
 #endif
         {"Back",     []() {}},
     };

@@ -7,6 +7,7 @@
 #include "core/wifi/wg.h"
 #include "core/wifi/wifi_common.h"
 #include "core/wifi/wifi_mac.h"
+#include "modules/pocket/music.h"
 #include "modules/wifi/lan/ARPScanner.h"
 #include "modules/wifi/ap_info.h"
 #include "modules/wifi/clients.h"
@@ -64,6 +65,7 @@ void WifiMenu::optionsMenu() {
     if (WiFi.getMode() & WIFI_MODE_STA && WiFi.isConnected()) {
         options.push_back({"AP info", displayAPInfo});
     }
+    const size_t light = options.size(); // up to here the music can go on
     options.push_back({"Wifi Atks", wifi_atk_menu});
     options.push_back({"Evil Portal", [=]() {
                            // WebUI cleanup now handled automatically inside EvilPortal constructor
@@ -108,6 +110,12 @@ void WifiMenu::optionsMenu() {
 #endif
     options.push_back({"WiFi Pass Recovery", wifi_recover_menu});
 #endif
+
+    for (size_t i = light; i < options.size(); i++)
+        options[i].operation = [run = std::move(options[i].operation)]() {
+            music::suspend(); // goes on when the tool has ended
+            run();
+        };
 
     options.push_back({"Config", [this]() { configMenu(); }});
 

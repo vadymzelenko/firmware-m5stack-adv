@@ -32,7 +32,10 @@ void saveString(const char *key, const std::string &value);
 
 void screen(bool on);  // backlight and panel
 void keepAwake();      // holds off Bruce's own dimmer
-void freeForAudio();   // stops WebUI, WiFi, BLE and other sound output, and gives their RAM back
+void freeForAudio();   // stops other sound output; the radios too when the player would not fit next to them
+bool roomForAudio();   // the player fits into the memory as it is
+bool room(uint32_t bytes, uint32_t block); // this much is free, and this much of it in one piece
+void dropIdleWifi();   // switches off a WiFi that is on, but neither connected nor an access point
 
 
 // JavaScript. Both return true when there is an error and fill it in.

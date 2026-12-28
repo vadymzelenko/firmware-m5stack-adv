@@ -1,6 +1,7 @@
 #include "sd_functions.h"
 #include "core/boot_guard.h"
 #include "core/kbd_events.h"
+#include "modules/pocket/music.h"
 #include "modules/pocket/files.h"
 #include "bus_HAL.h"
 #include "display.h" // using displayRedStripe as error msg
@@ -132,6 +133,7 @@ bool setupSdCard(uint8_t maxFiles) {
 ** Description:   Turn Off SDCard, set sdcardMounted state to false
 ***************************************************************************************/
 void closeSdCard() {
+    music::suspend(); // it reads from the card
     SD.end();
     Serial.println("SD Card Unmounted...");
     sdcardMounted = false;

@@ -35,6 +35,14 @@ std::recursive_mutex lock;
 std::unique_ptr<Core> core;
 using Guard = std::lock_guard<std::recursive_mutex>;
 
+struct {
+    bool waiting = false, playing = false;
+    std::string path;
+} interrupted;
+bool serviceRuns = false;
+
+constexpr uint32_t STARVING = 7000; // with WiFi on, new packets need some memory at any time
+
 std::string root() { return std::string(plat::SD_ROOT) + "/music"; }
 
 void play(uint32_t fromMs, bool paused) {
@@ -65,23 +73,25 @@ Start result(Playlist::Status s) {
     }
 }
 
-} // namespace
-
-bool active() { return (bool)core; }
-
-Start start(const std::string &wantedPath, const Playlist::Progress &progress) {
-    {
-        Guard g(lock);
-        if (core) {
-            int32_t i = wantedPath.empty() ? -1 : core->list.indexOf(wantedPath);
-            if (i >= 0) select(i);
-            return Start::Ok;
-        }
+// The lock is held
+void unload(bool comesBack) {
+    interrupted.waiting = comesBack;
+    if (comesBack) {
+        audio::State s = audio::status().state;
+        interrupted.playing = s == audio::State::Playing || s == audio::State::Ended;
+        interrupted.path = core->path;
     }
-    plat::freeForAudio();
-    std::unique_ptr<Core> c(new Core());
-    Start r = result(c->list.open(root(), false, progress));
-    if (r != Start::Ok) return r;
+    saveNow();
+    core.reset();
+    audio::end();
+}
+void endService() {
+    if (serviceRuns) plat::stopService();
+    serviceRuns = false;
+}
+
+// Decoder, volume, mode and place in the list
+Start begin(std::unique_ptr<Core> c, const std::string &wantedPath, bool playAtOnce) {
     if (!audio::begin()) return Start::NoMemory;
 
     Saved saved;
@@ -102,21 +112,76 @@ Start start(const std::string &wantedPath, const Playlist::Progress &progress) {
     c->lastSave = millis();
     Guard g(lock);
     core = std::move(c);
-    if (wantedPath.empty()) play(resumed ? saved.positionMs : 0, true); // continue, but never blare out unasked
+    if (wantedPath.empty()) play(resumed ? saved.positionMs : 0, !playAtOnce);
     else play(0, false);
+    interrupted.waiting = false;
+    serviceRuns = true;
     plat::startService(service);
     return Start::Ok;
+}
+
+} // namespace
+
+bool active() { return (bool)core; }
+
+Start start(const std::string &wantedPath, const Playlist::Progress &progress) {
+    {
+        Guard g(lock);
+        if (core) {
+            int32_t i = wantedPath.empty() ? -1 : core->list.indexOf(wantedPath);
+            if (i >= 0) select(i);
+            return Start::Ok;
+        }
+    }
+    endService();
+    plat::freeForAudio();
+    std::unique_ptr<Core> c(new Core());
+    Start r = result(c->list.open(root(), false, progress));
+    if (r != Start::Ok) return r;
+    // Continues, but never blares out unasked: only when it was playing until something needed the memory
+    return begin(std::move(c), wantedPath, interrupted.waiting && interrupted.playing);
 }
 
 void stop() {
     {
         Guard g(lock);
-        if (!core) return;
-        saveNow();
-        core.reset();
+        if (core) unload(false);
+        interrupted.waiting = false;
     }
-    plat::stopService();
-    audio::end();
+    endService();
+}
+
+void suspend() {
+    {
+        Guard g(lock);
+        if (!core) return;
+        unload(true);
+    }
+    endService();
+}
+
+void yieldFor(uint32_t bytes, uint32_t block) {
+    if (active() && !plat::room(bytes, block)) suspend();
+}
+
+bool suspended() { return interrupted.waiting; }
+
+bool resume() {
+    if (active()) return true;
+    if (!interrupted.waiting) return false;
+    if (!interrupted.playing) return false; // paused before: the player continues there when it is opened
+    if (!plat::roomForAudio()) return false;
+    if (!plat::sdReady()) { // the card is gone. (Some tools unmount it, then this brings it back)
+        interrupted.waiting = false;
+        return false;
+    }
+    endService(); // still there when the service has unloaded the player itself
+    std::unique_ptr<Core> c(new Core());
+    if (!c->list.reopen(root())) {
+        interrupted.waiting = false;
+        return false;
+    }
+    return begin(std::move(c), "", true) == Start::Ok;
 }
 
 Start rescan(const Playlist::Progress &progress) {
@@ -152,7 +217,7 @@ Now now() {
 
 std::string path() {
     Guard g(lock);
-    return core ? core->path : "";
+    return core ? core->path : interrupted.waiting ? interrupted.path : "";
 }
 std::string pathOf(uint32_t index) {
     Guard g(lock);
@@ -258,6 +323,10 @@ void service() {
     // Never wait here: while the library is scanned there is nothing to do anyway.
     std::unique_lock<std::recursive_mutex> l(lock, std::try_to_lock);
     if (!l.owns_lock() || !core) return;
+    if (plat::wifiOn() && plat::freeHeap() < STARVING) { // better a pause than a crash
+        unload(true);
+        return;
+    }
 
     switch (requested.exchange(Request::None)) {
         case Request::Toggle: toggle(); break;

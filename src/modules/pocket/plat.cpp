@@ -76,9 +76,23 @@ void screen(bool on) {
 }
 void keepAwake() { previousMillis = millis(); }
 
+// What the player takes (decoder 29 KB, sound buffers 16, stacks 14, file and index 6) plus some air
+constexpr uint32_t PLAYER_NEEDS = 80000, PLAYER_BLOCK = 24000;
+
+bool room(uint32_t bytes, uint32_t block) {
+    return freeHeap() >= bytes && heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= block;
+}
+bool roomForAudio() { return room(PLAYER_NEEDS, PLAYER_BLOCK); }
+void dropIdleWifi() {
+    if (WiFi.getMode() != WIFI_MODE_STA || WiFi.isConnected() || wifiConnected) return;
+    wifiDisconnect();
+}
+
 void freeForAudio() {
     uint32_t before = freeHeap();
     if (isAudioPlaying()) stopAudioPlayback();
+    dropIdleWifi();
+    if (roomForAudio()) return; // a connection stays up
     cleanlyStopWebUiForWiFiFeature();
     if (WiFi.getMode() != WIFI_MODE_NULL || wifiConnected) wifiDisconnect();
     stopBLEStack();

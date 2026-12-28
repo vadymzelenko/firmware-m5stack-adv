@@ -20,6 +20,8 @@ static void (*service)() = nullptr;
 std::map<std::string, std::string> nvs;
 FakeAudio fake;
 int failures = 0;
+uint32_t heapFree = 150000;
+bool wifiIsOn = false;
 
 // ---------------------------------------------------------------- clock
 static uint32_t now = 1000;
@@ -43,7 +45,10 @@ namespace plat {
 const char *SD_ROOT = "/tmp";
 bool sdReady() { return true; }
 void idle() {}
-uint32_t freeHeap() { return 150000; }
+uint32_t freeHeap() { return heapFree; }
+bool room(uint32_t bytes, uint32_t) { return heapFree >= bytes; }
+bool roomForAudio() { return room(80000, 0); }
+void dropIdleWifi() {}
 static uint32_t rnd = 12345;
 uint32_t random32() { return rnd = rnd * 1664525u + 1013904223u; }
 int batteryPercent() { return 85; }
@@ -61,7 +66,7 @@ void freeForAudio() { radiosFreed = true; }
 bool charging() { return false; }
 std::string clockText() { return "12:45"; }
 bool sdPresent() { return true; }
-bool wifiOn() { return false; }
+bool wifiOn() { return wifiIsOn; }
 void startService(void (*fn)()) { service = fn; }
 void stopService() { service = nullptr; }
 bool checkScript(const char *text, size_t size, ScriptError &e) {

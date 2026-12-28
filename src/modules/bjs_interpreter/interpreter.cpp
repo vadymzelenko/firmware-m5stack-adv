@@ -321,6 +321,9 @@ bool plat::checkScript(const char *text, size_t size, ScriptError &error) {
     return true;
 }
 
+constexpr uint32_t ENGINE_WITH_MUSIC = 24576; // a list of 100 strings fits into 8 KB
+static std::string hungry; // script that needs the memory of the player
+
 bool plat::runScript(const std::string &path, ScriptError &error) {
     ScriptReport report;
     uint32_t started;
@@ -335,8 +338,10 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
         }
         gfx::clear(0);
         scriptReport = &report;
-        // Room for the task, the script and an engine that is worth having
-        if (music::active() && ESP.getMaxAllocHeap() < 68000) music::stop();
+        // Room for the task (16 KB), the script and an engine that is worth having
+        if (music::active()) plat::dropIdleWifi();
+        if (hungry == path) music::suspend();
+        else music::yieldFor(16384 + ENGINE_WITH_MUSIC + 8000, ENGINE_WITH_MUSIC + 8192);
         if (!run_bjs_script_headless(fs, path.substr(sd ? 3 : 9).c_str()) || !interpreterTaskHandler) {
             scriptReport = nullptr;
             error.text = "not enough memory";
@@ -345,7 +350,7 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
         if (music::active()) {
             bool alone = false; // these need the radio or the speaker
             for (const char *word : {"wifi", "ble", "audio", "mic", "subghz", "badusb"}) alone |= strstr(script, word) != nullptr;
-            if (alone) music::stop();
+            if (alone) music::suspend();
         }
         started = millis();
         interpreter_state = 2;
@@ -355,6 +360,11 @@ bool plat::runScript(const std::string &path, ScriptError &error) {
         returnToMenu = false;
         scriptReport = nullptr;
     }
+    // Did it fail for want of memory while the music had its share? Then the music waits the next time.
+    const bool starved = report.failed && music::active() && report.error.text.find("memory") != std::string::npos;
+    hungry = starved || (hungry == path && !report.failed) ? path : "";
+    if (starved) report.error.text += ". Run it again: the music will wait";
+    if (!background) music::resume();
     if (report.failed) {
         error.line = report.error.line;
         error.column = report.error.column;

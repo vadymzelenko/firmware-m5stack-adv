@@ -24,6 +24,13 @@ bool active(); // the decoder is loaded (playing or paused)
 // /music) that track starts at once.
 Start start(const std::string &path, const Playlist::Progress &progress);
 void stop(); // saves the position and frees all memory
+
+// For apps that need the memory or the sound output: the music leaves completely, and resume() lets it go
+// on at the same place. Every call is harmless when there is nothing to do.
+void suspend();
+void yieldFor(uint32_t bytes, uint32_t block); // suspends only when this much memory is not free
+bool suspended();
+bool resume(); // true when the player is loaded again; false while the memory is still taken
 Start rescan(const Playlist::Progress &progress);
 
 Now now();
