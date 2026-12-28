@@ -1,3 +1,13 @@
+**1.1.1**
+
+- Esc always goes back: a press is no longer lost while a tool is busy, Caps Lock does not break it, and menus that opened again by themselves now close
+- Esc in a tool leads to the menu it was started from, not straight to the desktop
+- A key pressed while the screen is only dimmed is not swallowed any more
+- Code: `console.log()` and `print()` show their output on the screen, also while the script runs
+- Code: `let`, arrow functions and `text ${value}` strings work
+- Esc stops scripts that wait in `delay()` or a timer
+- Esc in the pin menus no longer clears the pin
+
 **1.1.0**
 
 - New interface: desktop with outlined icons, status bar, one look for all menus
