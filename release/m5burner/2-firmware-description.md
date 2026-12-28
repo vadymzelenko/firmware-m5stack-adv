@@ -46,7 +46,7 @@ Web login without the QR code: `admin` / `bruce`. Please change it on the System
 ## Good to know
 
 - Removed to free up space: NRF24, LoRa, Ethernet, GPS and RFID.
-- Wi-Fi, the web page and Bluetooth turn off when the player starts, and the music stops when an app needs the radio.
+- Phone, BLE, RF and the Wi-Fi tools need most of the memory: the music waits while they are open and then goes on by itself.
 - Use the wireless tools only on your own devices or with permission.
 
 License: AGPL-3.0. Source code: https://github.com/vadymzelenko/firmware-m5stack-adv/tree/claude/upbeat-rubin-go6kms

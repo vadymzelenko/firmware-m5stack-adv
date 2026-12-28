@@ -1,3 +1,9 @@
+**1.1.2**
+
+- Music plays on while scripts run and while you look for Wi-Fi networks: the player needs 20 KB less memory
+- When an app needs all of the memory or the sound chip (Phone, BLE, RF, attacks, microphone), the music waits and then goes on at the same place by itself
+- Starting the player no longer cuts a Wi-Fi connection when there is room for both
+
 **1.1.1**
 
 - Esc always goes back: a press is no longer lost while a tool is busy, Caps Lock does not break it, and menus that opened again by themselves now close
